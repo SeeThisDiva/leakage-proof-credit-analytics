@@ -27,9 +27,10 @@ A leakage-proof credit default and survival modelling engine proving how naive r
 ### C. Out-of-Time Calibration & Conformal Coverage (Target = 90%)
 | Test Cohort | Raw ECE | Platt ECE | Isotonic ECE | Venn-ABERS ECE | Empirical Coverage | PSI Drift Flag |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Window 1 | TBD | TBD | TBD | TBD | TBD% | TBD |
-| Window 2 | TBD | TBD | TBD | TBD | TBD% | TBD |
-| Window 3 | TBD | TBD | TBD | TBD | TBD% | TBD |
+| Window 1 (2015) | 0.0594 | 0.0582 | 0.0590 | 0.0564 | TBD% | TBD |
+| Window 2 (2016) | 0.0786 | 0.0493 | 0.0496 | 0.0479 | TBD% | TBD |
+| Window 3 (2017) | 0.0546 | 0.0351 | 0.0338 | 0.0330 | TBD% | TBD |
+| **Pooled OOT (2015–2017)** | **0.0647** | **0.0499** | **0.0504** | **0.0485** | **TBD%** | **TBD** |
 
 ### D. Business Decision Impact (Unsecured Personal Loan Portfolio, USD)
 *Cost assumptions documented in `configs/config.yaml` (e.g., avg ticket $15,000, interest margin on performing loans vs loss-given-default on charge-offs).*
