@@ -18,11 +18,11 @@ A leakage-proof credit default and survival modelling engine proving how naive r
 *\*PR-AUC is mechanically lower on the Censored=0 run because treating 41.0% right-censored loans as negatives drops the base rate from 21.76% (OOT terminal) to 11.85%.*
 
 ### B. Survival Modelling (Right-Censored Loans Included)
-| Model | Concordance Index (C-index) | Integrated Brier Score | Train Time (s) |
-| :--- | :---: | :---: | :---: |
-| Kaplan-Meier (Baseline) | TBD | TBD | TBD |
-| `lifelines` CoxPHFitter (Reference) | TBD | TBD | TBD |
-| Discrete-Time Hazard LightGBM (Custom) | TBD | TBD | TBD |
+| Model | Concordance Index (C-index) | Integrated Brier Score (36m) | Mean RMST (36m) | Train Time (s) |
+| :--- | :---: | :---: | :---: | :---: |
+| Kaplan-Meier (Baseline) | 0.5000 | 0.0525 | 32.20 mo | 0.02 |
+| `lifelines` CoxPHFitter (Reference) | 0.6942 | 0.0492 | 32.42 mo | 1.28 |
+| Discrete-Time Hazard LightGBM (Custom) | 0.7032 | 0.0484 | 32.48 mo | 7.74 |
 
 ### C. Out-of-Time Calibration & Conformal Coverage (Target = 90%)
 | Test Cohort | Raw ECE | Platt ECE | Isotonic ECE | Venn-ABERS ECE | Empirical Coverage | PSI Drift Flag |
