@@ -1,8 +1,16 @@
-.PHONY: setup test reproduce app clean
+.PHONY: setup test reproduce reproduce-fast app clean
 
+ifeq ($(OS),Windows_NT)
+PYTHON := .venv/Scripts/python.exe
+PYTEST := .venv/Scripts/pytest.exe
+STREAMLIT := .venv/Scripts/streamlit.exe
+RM_CACHE := $(PYTHON) -c "import shutil, pathlib; [shutil.rmtree(p, ignore_errors=True) for p in pathlib.Path('.').rglob('__pycache__')]; shutil.rmtree('.pytest_cache', ignore_errors=True)"
+else
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
 STREAMLIT := .venv/bin/streamlit
+RM_CACHE := rm -rf __pycache__ .pytest_cache src/**/__pycache__ tests/__pycache__
+endif
 
 setup:
 	chmod +x setup.sh && ./setup.sh
@@ -11,11 +19,15 @@ test:
 	$(PYTEST) -v tests/
 
 reproduce:
-	@echo "Wire full Phase 1-7 pipeline runner here during Phase 8."
+	$(PYTHON) -m src.pipeline.run_all
+	$(PYTEST) -v tests/
+
+reproduce-fast:
+	$(PYTHON) -m src.pipeline.run_all --skip-ingest
 	$(PYTEST) -v tests/
 
 app:
 	$(STREAMLIT) run app/simulator.py
 
 clean:
-	rm -rf __pycache__ .pytest_cache src/**/__pycache__ tests/__pycache__
+	$(RM_CACHE)

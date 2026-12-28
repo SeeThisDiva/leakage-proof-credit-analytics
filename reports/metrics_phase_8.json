@@ -1,0 +1,94 @@
+{
+  "phase": 8,
+  "seed": 42,
+  "config_snapshot": {
+    "seed": 42,
+    "data": {
+      "raw_path": "data/raw/accepted_2007_to_2018Q4.csv.gz",
+      "processed_path": "data/processed/loans.parquet",
+      "start_year": 2012,
+      "end_year": 2018,
+      "max_rows": 300000
+    },
+    "splits": {
+      "embargo_months": 12,
+      "rolling_windows": 3
+    },
+    "conformal": {
+      "target_coverage": 0.9
+    },
+    "cost_matrix_usd": {
+      "currency": "USD",
+      "avg_ticket_usd": 15000,
+      "performing_net_yield": 0.16,
+      "loss_given_default": 0.75,
+      "origination_cost_usd": 150
+    },
+    "drift": {
+      "psi_warning_threshold": 0.1,
+      "psi_alert_threshold": 0.25,
+      "ks_alpha": 0.01
+    }
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "total_ram_gb": 15.78,
+    "python_version": "3.13.5",
+    "polars_version": "2.2.0",
+    "numpy_version": "2.5.5"
+  },
+  "skip_ingest": true,
+  "runtime_seconds": 87.5,
+  "peak_rss_mb": 990.34,
+  "peak_rss_limit_mb": 4096,
+  "phase_timings_seconds": {
+    "phase_2_splits": 46.47,
+    "phase_3_survival": 28.86,
+    "phase_4_calibration": 5.73,
+    "phase_5_conformal": 1.43,
+    "phase_6_optimizer": 1.1,
+    "phase_7_drift": 3.91
+  },
+  "phase_runs": {
+    "phase_2_splits": {
+      "runtime_seconds": 46.47,
+      "peak_rss_mb": 675.79
+    },
+    "phase_3_survival": {
+      "runtime_seconds": 28.86,
+      "peak_rss_mb": 990.34
+    },
+    "phase_4_calibration": {
+      "runtime_seconds": 5.73,
+      "peak_rss_mb": 990.34
+    },
+    "phase_5_conformal": {
+      "runtime_seconds": 1.43,
+      "peak_rss_mb": 990.34
+    },
+    "phase_6_optimizer": {
+      "runtime_seconds": 1.1,
+      "peak_rss_mb": 990.34
+    },
+    "phase_7_drift": {
+      "runtime_seconds": 3.91,
+      "peak_rss_mb": 990.34
+    }
+  },
+  "headline_metrics": {
+    "sampled_rows": 300000,
+    "censor_rate_overall": 0.4104,
+    "leakage_roc_auc_gap_censored_as_zero": 0.049281,
+    "leakage_usd_gap_censored_as_zero_per_10k": 7920339.6,
+    "hazard_lgbm_c_index": 0.703184,
+    "hazard_lgbm_ibs_36m": 0.048417,
+    "raw_oot_ece": 0.064747,
+    "venn_abers_oot_ece": 0.048453,
+    "conformal_months_below_90_raw": 36,
+    "best_calibrated_policy": "venn_abers_bayes",
+    "best_calibrated_usd_per_10k": 2290210.38,
+    "drift_corr_psi_vs_coverage": 0.0629
+  }
+}

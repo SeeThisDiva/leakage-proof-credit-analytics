@@ -41,8 +41,8 @@
     "lightgbm_version": "4.7.0",
     "mapie_version": "1.6.0"
   },
-  "runtime_seconds": 5.7,
-  "peak_rss_mb": 548.7,
+  "runtime_seconds": 5.72,
+  "peak_rss_mb": 990.34,
   "peak_rss_limit_mb": 4096,
   "parity_checks": {
     "platt_vs_sklearn_max_abs_diff": 1.6141765701860322e-10,

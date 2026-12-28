@@ -41,8 +41,8 @@
     "mapie_version": "1.6.0",
     "lightgbm_version": "4.7.0"
   },
-  "runtime_seconds": 1.45,
-  "peak_rss_mb": 453.73,
+  "runtime_seconds": 1.42,
+  "peak_rss_mb": 990.34,
   "peak_rss_limit_mb": 4096,
   "target_coverage": 0.9,
   "alpha": 0.1,

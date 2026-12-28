@@ -39,8 +39,8 @@
     "polars_version": "2.2.0",
     "numpy_version": "2.5.5"
   },
-  "runtime_seconds": 4.0,
-  "peak_rss_mb": 366.74,
+  "runtime_seconds": 3.9,
+  "peak_rss_mb": 990.34,
   "peak_rss_limit_mb": 4096,
   "reference_baseline": {
     "years": "2012-2013",
