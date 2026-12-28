@@ -1,0 +1,241 @@
+{
+  "phase": 1,
+  "seed": 42,
+  "config_snapshot": {
+    "seed": 42,
+    "data": {
+      "raw_path": "data/raw/accepted_2007_to_2018Q4.csv.gz",
+      "processed_path": "data/processed/loans.parquet",
+      "start_year": 2012,
+      "end_year": 2018,
+      "max_rows": 300000
+    },
+    "splits": {
+      "embargo_months": 12,
+      "rolling_windows": 3
+    },
+    "conformal": {
+      "target_coverage": 0.9
+    },
+    "cost_matrix_usd": {
+      "currency": "USD",
+      "avg_ticket_usd": 15000,
+      "performing_net_yield": 0.16,
+      "loss_given_default": 0.75,
+      "origination_cost_usd": 150
+    },
+    "drift": {
+      "psi_warning_threshold": 0.1,
+      "psi_alert_threshold": 0.25,
+      "ks_alpha": 0.01
+    }
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "total_ram_gb": 15.78,
+    "python_version": "3.13.5",
+    "polars_version": "2.2.0",
+    "numpy_version": "2.5.5"
+  },
+  "snapshot_date": "2019-03-01",
+  "runtime_seconds": 60.84,
+  "peak_rss_mb": 1217.0,
+  "peak_rss_limit_mb": 4096,
+  "raw_file": "data\\raw\\accepted_2007_to_2018Q4.csv.gz",
+  "raw_columns_total": 151,
+  "raw_row_count": 2260701,
+  "filtered_row_count_2012_2018": 2218133,
+  "sampled_row_count": 300000,
+  "parquet_path": "data\\processed\\loans.parquet",
+  "parquet_size_mb": 7.5,
+  "parquet_column_count": 42,
+  "origination_feature_count": 30,
+  "origination_features": [
+    "loan_amnt",
+    "term_months",
+    "int_rate",
+    "installment",
+    "emp_length_years",
+    "annual_inc",
+    "dti",
+    "delinq_2yrs",
+    "credit_history_months",
+    "fico_range_low",
+    "fico_range_high",
+    "inq_last_6mths",
+    "open_acc",
+    "pub_rec",
+    "revol_bal",
+    "revol_util",
+    "total_acc",
+    "collections_12_mths_ex_med",
+    "acc_now_delinq",
+    "chargeoff_within_12_mths",
+    "delinq_amnt",
+    "pub_rec_bankruptcies",
+    "tax_liens",
+    "grade",
+    "sub_grade",
+    "home_ownership",
+    "verification_status",
+    "purpose",
+    "addr_state",
+    "application_type"
+  ],
+  "post_origination_quarantine_count": 41,
+  "quarantined_columns_found_in_raw": [
+    "collection_recovery_fee",
+    "debt_settlement_flag",
+    "debt_settlement_flag_date",
+    "deferral_term",
+    "disbursement_method",
+    "funded_amnt_inv",
+    "hardship_amount",
+    "hardship_dpd",
+    "hardship_end_date",
+    "hardship_flag",
+    "hardship_last_payment_amount",
+    "hardship_length",
+    "hardship_loan_status",
+    "hardship_payoff_balance_amount",
+    "hardship_reason",
+    "hardship_start_date",
+    "hardship_status",
+    "hardship_type",
+    "last_credit_pull_d",
+    "last_fico_range_high",
+    "last_fico_range_low",
+    "last_pymnt_amnt",
+    "last_pymnt_d",
+    "loan_status",
+    "next_pymnt_d",
+    "orig_projected_additional_accrued_interest",
+    "out_prncp",
+    "out_prncp_inv",
+    "payment_plan_start_date",
+    "pymnt_plan",
+    "recoveries",
+    "settlement_amount",
+    "settlement_date",
+    "settlement_percentage",
+    "settlement_status",
+    "settlement_term",
+    "total_pymnt",
+    "total_pymnt_inv",
+    "total_rec_int",
+    "total_rec_late_fee",
+    "total_rec_prncp"
+  ],
+  "null_last_pymnt_d_population": {
+    "Charged Off": 2242,
+    "Late (31-120 days)": 102
+  },
+  "loan_status_counts": {
+    "Fully Paid": 141336,
+    "Current": 118488,
+    "Charged Off": 35538,
+    "Late (31-120 days)": 2861,
+    "In Grace Period": 1177,
+    "Late (16-30 days)": 594,
+    "Default": 6
+  },
+  "censoring_summary": {
+    "total_events": 35544,
+    "total_censored": 123120,
+    "total_fully_paid": 141336,
+    "overall_censor_rate": 0.4104,
+    "terminal_default_rate": 0.2009
+  },
+  "portfolio_usd_summary": {
+    "mean_loan_amnt_usd": 15132.17,
+    "median_loan_amnt_usd": 13000.0,
+    "mean_int_rate_pct": 13.11
+  },
+  "duration_months_stats": {
+    "min": 1,
+    "p25": 9.0,
+    "median": 17.0,
+    "mean": 19.36,
+    "p75": 29.0,
+    "max": 67
+  },
+  "by_year": [
+    {
+      "issue_year": 2012,
+      "rows": 7218,
+      "events": 1181,
+      "censored": 0,
+      "fully_paid": 6037,
+      "censor_rate": 0.0,
+      "default_rate_terminal": 0.1636,
+      "mean_loan_amnt_usd": 13599.0595703125
+    },
+    {
+      "issue_year": 2013,
+      "rows": 18233,
+      "events": 2833,
+      "censored": 1,
+      "fully_paid": 15399,
+      "censor_rate": 0.0001,
+      "default_rate_terminal": 0.1554,
+      "mean_loan_amnt_usd": 14646.580078125
+    },
+    {
+      "issue_year": 2014,
+      "rows": 31868,
+      "events": 5569,
+      "censored": 1690,
+      "fully_paid": 24609,
+      "censor_rate": 0.053,
+      "default_rate_terminal": 0.1845,
+      "mean_loan_amnt_usd": 14862.6298828125
+    },
+    {
+      "issue_year": 2015,
+      "rows": 56953,
+      "events": 10327,
+      "censored": 6130,
+      "fully_paid": 40496,
+      "censor_rate": 0.1076,
+      "default_rate_terminal": 0.2032,
+      "mean_loan_amnt_usd": 15267.3603515625
+    },
+    {
+      "issue_year": 2016,
+      "rows": 58753,
+      "events": 9158,
+      "censored": 18919,
+      "fully_paid": 30676,
+      "censor_rate": 0.322,
+      "default_rate_terminal": 0.2299,
+      "mean_loan_amnt_usd": 14702.4296875
+    },
+    {
+      "issue_year": 2017,
+      "rows": 59994,
+      "events": 5232,
+      "censored": 37036,
+      "fully_paid": 17726,
+      "censor_rate": 0.6173,
+      "default_rate_terminal": 0.2279,
+      "mean_loan_amnt_usd": 14851.5595703125
+    },
+    {
+      "issue_year": 2018,
+      "rows": 66981,
+      "events": 1244,
+      "censored": 59344,
+      "fully_paid": 6393,
+      "censor_rate": 0.886,
+      "default_rate_terminal": 0.1629,
+      "mean_loan_amnt_usd": 16071.1103515625
+    }
+  ],
+  "missingness_gt_0": {
+    "emp_length_years": 0.0658,
+    "dti": 0.0008,
+    "revol_util": 0.0008
+  }
+}
