@@ -9,9 +9,13 @@ A leakage-proof credit default and survival modelling engine proving how naive r
 ### A. Leakage Audit: Naive 5-Fold CV vs Purged Rolling-Origin Splits
 | Validation Strategy | ROC-AUC | PR-AUC | Brier Score | ECE | Est. Net Value / 10k Loans ($) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Naive 5-Fold CV (Leaky) | TBD | TBD | TBD | TBD | TBD |
-| Purged Rolling-Origin (Embargo = 12m) | TBD | TBD | TBD | TBD | TBD |
-| **Phantom Inflation Gap** | **TBD** | **TBD** | **TBD** | **TBD** | **TBD** |
+| Naive 5-Fold CV (Censored = 0, 2012–2018) | 0.7529 | 0.2847* | 0.0948 | 0.0054 | +$9,644,595 |
+| Naive 5-Fold CV (Terminal Only, 2012–2017) | 0.7182 | 0.3879 | 0.1454 | 0.0037 | +$3,832,624 |
+| Purged Rolling-Origin (Embargo = 12m, 2015–2017 OOT) | 0.7037 | 0.3846 | 0.1590 | 0.0599 | +$1,724,255 |
+| **Phantom Gap (Censored=0 − Purged)** | **+0.0493** | **-0.0999*** | **-0.0643** | **-0.0546** | **+$7,920,340** |
+| **Phantom Gap (Terminal Naive − Purged)** | **+0.0145** | **+0.0033** | **-0.0137** | **-0.0562** | **+$2,108,369** |
+
+*\*PR-AUC is mechanically lower on the Censored=0 run because treating 41.0% right-censored loans as negatives drops the base rate from 21.76% (OOT terminal) to 11.85%.*
 
 ### B. Survival Modelling (Right-Censored Loans Included)
 | Model | Concordance Index (C-index) | Integrated Brier Score | Train Time (s) |

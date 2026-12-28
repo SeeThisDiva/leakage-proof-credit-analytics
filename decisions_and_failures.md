@@ -40,3 +40,12 @@ Track every bug that took more than one debugging cycle, every leaked feature ca
 - **What actually happened:** Active loans (`Current`, `In Grace Period`, `Late`) are genuinely right-censored (`is_censored = 1`, `default_flag = null`), whereas `Fully Paid` loans are terminal non-default closures (`is_censored = 0`, `default_flag = 0`, `event_observed = 0`).
 - **Root cause:** Early/normal payoff is a competing risk that prevents subsequent default.
 - **Fix / Trade-off accepted:** Recorded `event_observed`, `is_censored`, and `default_flag` as separate columns so binary classification uses only terminal outcomes (`default_flag` not null) and Phase 3 survival explicitly documents the cause-specific hazard / competing-risk assumption.
+
+### [2026-12-28] — Decomposing the naive 5-fold CV leakage gap (censoring distortion vs temporal regime shift)
+- **Phase:** Phase 2
+- **What I expected:** Naive 5-fold CV would mainly inflate ROC-AUC due to random temporal mixing.
+- **What actually happened:** On identical LightGBM hyperparameters (max `sklearn` parity diff `2.22e-16`), the gap split into two distinct failure modes:
+  1. *Censoring-as-zero distortion (2012–2018):* ROC-AUC jumped from `0.7037` to `0.7529` (**`+0.0493`**) and Bayes net value jumped from `+$1.72M` to `+$9.64M` / 10k loans (**`+$7.92M`** phantom gain), while PR-AUC dropped (`-0.0999`) purely because treating active loans as `0` halved the base rate (`21.76% -> 11.85%`).
+  2. *Pure temporal regime shift (2012–2017 terminal loans):* ROC-AUC rose by **`+0.0145`** (`0.7037 -> 0.7182`), but the real disaster was calibration—ECE exploded **16×** out-of-time (`0.0037 -> 0.0599`, **`-0.0562`** hidden gap) because training default rates rose from `15.77%` (2012–2013) to `22.99%` (2016), causing uncalibrated models to over-approve (`58.8%` vs `43.3%`) and overstate net value by **`+$2.11M` / 10k loans**.
+- **Root cause:** Issue-date embargo protects against label-maturity leakage without inducing the fast-default selection bias of filtering `outcome_date <= test_start`, yet shifting base rates still severely degrade uncalibrated probabilities.
+- **Fix / Trade-off accepted:** Published both naive baselines side by side in `README.md` Table A alongside the purged 12m rolling-origin benchmark. Note that even in `terminal_only` 2016–2017, late-term loans still carry residual maturity bias (addressed directly via survival modelling in Phase 3 and out-of-time recalibration in Phase 4).

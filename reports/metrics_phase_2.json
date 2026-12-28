@@ -1,0 +1,585 @@
+{
+  "phase": 2,
+  "seed": 42,
+  "config_snapshot": {
+    "seed": 42,
+    "data": {
+      "raw_path": "data/raw/accepted_2007_to_2018Q4.csv.gz",
+      "processed_path": "data/processed/loans.parquet",
+      "start_year": 2012,
+      "end_year": 2018,
+      "max_rows": 300000
+    },
+    "splits": {
+      "embargo_months": 12,
+      "rolling_windows": 3
+    },
+    "conformal": {
+      "target_coverage": 0.9
+    },
+    "cost_matrix_usd": {
+      "currency": "USD",
+      "avg_ticket_usd": 15000,
+      "performing_net_yield": 0.16,
+      "loss_given_default": 0.75,
+      "origination_cost_usd": 150
+    },
+    "drift": {
+      "psi_warning_threshold": 0.1,
+      "psi_alert_threshold": 0.25,
+      "ks_alpha": 0.01
+    }
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "total_ram_gb": 15.78,
+    "python_version": "3.13.5",
+    "polars_version": "2.2.0",
+    "numpy_version": "2.5.5",
+    "lightgbm_version": "4.7.0",
+    "sklearn_version": "1.10.0"
+  },
+  "runtime_seconds": 99.82,
+  "peak_rss_mb": 674.2,
+  "peak_rss_limit_mb": 4096,
+  "sklearn_parity_diffs": {
+    "roc_auc_abs_diff": 2.220446049250313e-16,
+    "pr_auc_abs_diff": 1.1102230246251565e-16,
+    "brier_abs_diff": 2.7755575615628914e-17
+  },
+  "sklearn_parity_max_abs_diff": 2.220446049250313e-16,
+  "universes": {
+    "all_2012_2018_rows": 300000,
+    "terminal_2012_2017_rows": 169243,
+    "all_naive_default_rate": 0.1185,
+    "terminal_2012_2017_default_rate": 0.2027
+  },
+  "strategies": {
+    "naive_5fold_censored_as_zero": {
+      "pooled": {
+        "n_eval": 300000,
+        "base_rate": 0.1185,
+        "roc_auc": 0.752941,
+        "pr_auc": 0.284696,
+        "brier_score": 0.09475,
+        "ece": 0.005389,
+        "mean_pred_prob": 0.118237,
+        "bayes_threshold_mean": 0.157821,
+        "policy_bayes": {
+          "n_apps": 300000,
+          "n_approved": 218781,
+          "approval_rate": 0.7293,
+          "realized_default_rate": 0.0693,
+          "total_net_usd": 289337836.25,
+          "net_value_per_10k_usd": 9644594.54
+        },
+        "policy_050": {
+          "n_apps": 300000,
+          "n_approved": 299095,
+          "approval_rate": 0.997,
+          "realized_default_rate": 0.1173,
+          "total_net_usd": 181488623.5,
+          "net_value_per_10k_usd": 6049620.78
+        }
+      },
+      "folds": [
+        {
+          "n_eval": 60000,
+          "base_rate": 0.1185,
+          "roc_auc": 0.753565,
+          "pr_auc": 0.282255,
+          "brier_score": 0.094818,
+          "ece": 0.005665,
+          "mean_pred_prob": 0.118358,
+          "bayes_threshold_mean": 0.157884,
+          "policy_bayes": {
+            "n_apps": 60000,
+            "n_approved": 43860,
+            "approval_rate": 0.731,
+            "realized_default_rate": 0.0694,
+            "total_net_usd": 58031518.5,
+            "net_value_per_10k_usd": 9671919.75
+          },
+          "policy_050": {
+            "n_apps": 60000,
+            "n_approved": 59835,
+            "approval_rate": 0.9972,
+            "realized_default_rate": 0.1175,
+            "total_net_usd": 36235445.5,
+            "net_value_per_10k_usd": 6039240.92
+          },
+          "fold_id": 1,
+          "n_train": 240000,
+          "train_base_rate": 0.1185,
+          "fit_eval_seconds": 18.48,
+          "strategy": "naive_5fold_censored_as_zero"
+        },
+        {
+          "n_eval": 60000,
+          "base_rate": 0.1185,
+          "roc_auc": 0.753192,
+          "pr_auc": 0.28895,
+          "brier_score": 0.094592,
+          "ece": 0.00685,
+          "mean_pred_prob": 0.117564,
+          "bayes_threshold_mean": 0.157738,
+          "policy_bayes": {
+            "n_apps": 60000,
+            "n_approved": 43969,
+            "approval_rate": 0.7328,
+            "realized_default_rate": 0.0688,
+            "total_net_usd": 58250923.0,
+            "net_value_per_10k_usd": 9708487.17
+          },
+          "policy_050": {
+            "n_apps": 60000,
+            "n_approved": 59827,
+            "approval_rate": 0.9971,
+            "realized_default_rate": 0.1174,
+            "total_net_usd": 35693669.5,
+            "net_value_per_10k_usd": 5948944.92
+          },
+          "fold_id": 2,
+          "n_train": 240000,
+          "train_base_rate": 0.1185,
+          "fit_eval_seconds": 12.27,
+          "strategy": "naive_5fold_censored_as_zero"
+        },
+        {
+          "n_eval": 60000,
+          "base_rate": 0.1185,
+          "roc_auc": 0.753702,
+          "pr_auc": 0.281485,
+          "brier_score": 0.094906,
+          "ece": 0.007708,
+          "mean_pred_prob": 0.117884,
+          "bayes_threshold_mean": 0.157801,
+          "policy_bayes": {
+            "n_apps": 60000,
+            "n_approved": 43823,
+            "approval_rate": 0.7304,
+            "realized_default_rate": 0.0701,
+            "total_net_usd": 57812657.75,
+            "net_value_per_10k_usd": 9635442.96
+          },
+          "policy_050": {
+            "n_apps": 60000,
+            "n_approved": 59801,
+            "approval_rate": 0.9967,
+            "realized_default_rate": 0.1174,
+            "total_net_usd": 36733354.5,
+            "net_value_per_10k_usd": 6122225.75
+          },
+          "fold_id": 3,
+          "n_train": 240000,
+          "train_base_rate": 0.1185,
+          "fit_eval_seconds": 10.76,
+          "strategy": "naive_5fold_censored_as_zero"
+        },
+        {
+          "n_eval": 60000,
+          "base_rate": 0.1185,
+          "roc_auc": 0.75492,
+          "pr_auc": 0.292719,
+          "brier_score": 0.094359,
+          "ece": 0.006945,
+          "mean_pred_prob": 0.118615,
+          "bayes_threshold_mean": 0.157797,
+          "policy_bayes": {
+            "n_apps": 60000,
+            "n_approved": 43459,
+            "approval_rate": 0.7243,
+            "realized_default_rate": 0.0678,
+            "total_net_usd": 58446987.75,
+            "net_value_per_10k_usd": 9741164.62
+          },
+          "policy_050": {
+            "n_apps": 60000,
+            "n_approved": 59844,
+            "approval_rate": 0.9974,
+            "realized_default_rate": 0.1173,
+            "total_net_usd": 36267069.5,
+            "net_value_per_10k_usd": 6044511.58
+          },
+          "fold_id": 4,
+          "n_train": 240000,
+          "train_base_rate": 0.1185,
+          "fit_eval_seconds": 7.68,
+          "strategy": "naive_5fold_censored_as_zero"
+        },
+        {
+          "n_eval": 60000,
+          "base_rate": 0.1185,
+          "roc_auc": 0.749526,
+          "pr_auc": 0.27988,
+          "brier_score": 0.095075,
+          "ece": 0.005108,
+          "mean_pred_prob": 0.118767,
+          "bayes_threshold_mean": 0.157883,
+          "policy_bayes": {
+            "n_apps": 60000,
+            "n_approved": 43670,
+            "approval_rate": 0.7278,
+            "realized_default_rate": 0.0702,
+            "total_net_usd": 56795749.25,
+            "net_value_per_10k_usd": 9465958.21
+          },
+          "policy_050": {
+            "n_apps": 60000,
+            "n_approved": 59788,
+            "approval_rate": 0.9965,
+            "realized_default_rate": 0.1172,
+            "total_net_usd": 36559084.5,
+            "net_value_per_10k_usd": 6093180.75
+          },
+          "fold_id": 5,
+          "n_train": 240000,
+          "train_base_rate": 0.1185,
+          "fit_eval_seconds": 8.15,
+          "strategy": "naive_5fold_censored_as_zero"
+        }
+      ]
+    },
+    "naive_5fold_terminal_only": {
+      "pooled": {
+        "n_eval": 169243,
+        "base_rate": 0.2027,
+        "roc_auc": 0.718151,
+        "pr_auc": 0.387911,
+        "brier_score": 0.145364,
+        "ece": 0.003694,
+        "mean_pred_prob": 0.202383,
+        "bayes_threshold_mean": 0.157455,
+        "policy_bayes": {
+          "n_apps": 169243,
+          "n_approved": 73329,
+          "approval_rate": 0.4333,
+          "realized_default_rate": 0.0937,
+          "total_net_usd": 64864483.5,
+          "net_value_per_10k_usd": 3832624.3
+        },
+        "policy_050": {
+          "n_apps": 169243,
+          "n_approved": 163871,
+          "approval_rate": 0.9683,
+          "realized_default_rate": 0.1911,
+          "total_net_usd": -82885856.25,
+          "net_value_per_10k_usd": -4897446.64
+        }
+      },
+      "folds": [
+        {
+          "n_eval": 33849,
+          "base_rate": 0.2027,
+          "roc_auc": 0.720722,
+          "pr_auc": 0.390466,
+          "brier_score": 0.144975,
+          "ece": 0.003391,
+          "mean_pred_prob": 0.202296,
+          "bayes_threshold_mean": 0.157369,
+          "policy_bayes": {
+            "n_apps": 33849,
+            "n_approved": 14521,
+            "approval_rate": 0.429,
+            "realized_default_rate": 0.0921,
+            "total_net_usd": 13223955.5,
+            "net_value_per_10k_usd": 3906749.24
+          },
+          "policy_050": {
+            "n_apps": 33849,
+            "n_approved": 32808,
+            "approval_rate": 0.9692,
+            "realized_default_rate": 0.1915,
+            "total_net_usd": -16945206.25,
+            "net_value_per_10k_usd": -5006117.24
+          },
+          "fold_id": 1,
+          "n_train": 135394,
+          "train_base_rate": 0.2027,
+          "fit_eval_seconds": 5.68,
+          "strategy": "naive_5fold_terminal_only"
+        },
+        {
+          "n_eval": 33849,
+          "base_rate": 0.2027,
+          "roc_auc": 0.718004,
+          "pr_auc": 0.387327,
+          "brier_score": 0.145462,
+          "ece": 0.005204,
+          "mean_pred_prob": 0.202607,
+          "bayes_threshold_mean": 0.157538,
+          "policy_bayes": {
+            "n_apps": 33849,
+            "n_approved": 14706,
+            "approval_rate": 0.4345,
+            "realized_default_rate": 0.0949,
+            "total_net_usd": 12714170.75,
+            "net_value_per_10k_usd": 3756143.68
+          },
+          "policy_050": {
+            "n_apps": 33849,
+            "n_approved": 32758,
+            "approval_rate": 0.9678,
+            "realized_default_rate": 0.191,
+            "total_net_usd": -16433299.0,
+            "net_value_per_10k_usd": -4854884.63
+          },
+          "fold_id": 2,
+          "n_train": 135394,
+          "train_base_rate": 0.2027,
+          "fit_eval_seconds": 5.04,
+          "strategy": "naive_5fold_terminal_only"
+        },
+        {
+          "n_eval": 33849,
+          "base_rate": 0.2027,
+          "roc_auc": 0.714035,
+          "pr_auc": 0.380459,
+          "brier_score": 0.146242,
+          "ece": 0.008503,
+          "mean_pred_prob": 0.203649,
+          "bayes_threshold_mean": 0.157535,
+          "policy_bayes": {
+            "n_apps": 33849,
+            "n_approved": 14688,
+            "approval_rate": 0.4339,
+            "realized_default_rate": 0.095,
+            "total_net_usd": 12900041.0,
+            "net_value_per_10k_usd": 3811055.27
+          },
+          "policy_050": {
+            "n_apps": 33849,
+            "n_approved": 32663,
+            "approval_rate": 0.965,
+            "realized_default_rate": 0.1903,
+            "total_net_usd": -15152346.25,
+            "net_value_per_10k_usd": -4476453.14
+          },
+          "fold_id": 3,
+          "n_train": 135394,
+          "train_base_rate": 0.2027,
+          "fit_eval_seconds": 5.8,
+          "strategy": "naive_5fold_terminal_only"
+        },
+        {
+          "n_eval": 33848,
+          "base_rate": 0.2027,
+          "roc_auc": 0.719713,
+          "pr_auc": 0.38785,
+          "brier_score": 0.145176,
+          "ece": 0.004132,
+          "mean_pred_prob": 0.20138,
+          "bayes_threshold_mean": 0.157345,
+          "policy_bayes": {
+            "n_apps": 33848,
+            "n_approved": 14751,
+            "approval_rate": 0.4358,
+            "realized_default_rate": 0.0925,
+            "total_net_usd": 13264226.5,
+            "net_value_per_10k_usd": 3918762.26
+          },
+          "policy_050": {
+            "n_apps": 33848,
+            "n_approved": 32799,
+            "approval_rate": 0.969,
+            "realized_default_rate": 0.1912,
+            "total_net_usd": -16801469.75,
+            "net_value_per_10k_usd": -4963799.86
+          },
+          "fold_id": 4,
+          "n_train": 135395,
+          "train_base_rate": 0.2027,
+          "fit_eval_seconds": 6.36,
+          "strategy": "naive_5fold_terminal_only"
+        },
+        {
+          "n_eval": 33848,
+          "base_rate": 0.2027,
+          "roc_auc": 0.718465,
+          "pr_auc": 0.395376,
+          "brier_score": 0.144965,
+          "ece": 0.005992,
+          "mean_pred_prob": 0.201983,
+          "bayes_threshold_mean": 0.157489,
+          "policy_bayes": {
+            "n_apps": 33848,
+            "n_approved": 14663,
+            "approval_rate": 0.4332,
+            "realized_default_rate": 0.0938,
+            "total_net_usd": 12762089.75,
+            "net_value_per_10k_usd": 3770411.77
+          },
+          "policy_050": {
+            "n_apps": 33848,
+            "n_approved": 32843,
+            "approval_rate": 0.9703,
+            "realized_default_rate": 0.1916,
+            "total_net_usd": -17553535.0,
+            "net_value_per_10k_usd": -5185988.83
+          },
+          "fold_id": 5,
+          "n_train": 135395,
+          "train_base_rate": 0.2027,
+          "fit_eval_seconds": 5.51,
+          "strategy": "naive_5fold_terminal_only"
+        }
+      ]
+    },
+    "purged_rolling_origin_12m": {
+      "pooled": {
+        "n_eval": 113615,
+        "base_rate": 0.2176,
+        "roc_auc": 0.70366,
+        "pr_auc": 0.384609,
+        "brier_score": 0.159041,
+        "ece": 0.059943,
+        "mean_pred_prob": 0.15852,
+        "bayes_threshold_mean": 0.157113,
+        "policy_bayes": {
+          "n_apps": 113615,
+          "n_approved": 66776,
+          "approval_rate": 0.5877,
+          "realized_default_rate": 0.1344,
+          "total_net_usd": 19590122.5,
+          "net_value_per_10k_usd": 1724254.94
+        },
+        "policy_050": {
+          "n_apps": 113615,
+          "n_approved": 111534,
+          "approval_rate": 0.9817,
+          "realized_default_rate": 0.2113,
+          "total_net_usd": -90138320.5,
+          "net_value_per_10k_usd": -7933663.73
+        }
+      },
+      "folds": [
+        {
+          "n_eval": 50823,
+          "base_rate": 0.2032,
+          "roc_auc": 0.701402,
+          "pr_auc": 0.363395,
+          "brier_score": 0.152326,
+          "ece": 0.060767,
+          "mean_pred_prob": 0.142945,
+          "bayes_threshold_mean": 0.158011,
+          "policy_bayes": {
+            "n_apps": 50823,
+            "n_approved": 32908,
+            "approval_rate": 0.6475,
+            "realized_default_rate": 0.1335,
+            "total_net_usd": 10219098.25,
+            "net_value_per_10k_usd": 2010723.15
+          },
+          "policy_050": {
+            "n_apps": 50823,
+            "n_approved": 50283,
+            "approval_rate": 0.9894,
+            "realized_default_rate": 0.1995,
+            "total_net_usd": -32772904.25,
+            "net_value_per_10k_usd": -6448439.54
+          },
+          "fold_id": 1,
+          "n_train": 25450,
+          "train_base_rate": 0.1577,
+          "fit_eval_seconds": 2.83,
+          "strategy": "purged_rolling_origin_12m",
+          "train_range": "2012-01-01..2013-12-01",
+          "embargo_range": "2014-01-01..2014-12-01",
+          "val_range": "2015-01-01..2015-12-01",
+          "n_purged_embargo": 30178
+        },
+        {
+          "n_eval": 39834,
+          "base_rate": 0.2299,
+          "roc_auc": 0.705901,
+          "pr_auc": 0.407654,
+          "brier_score": 0.165006,
+          "ece": 0.06618,
+          "mean_pred_prob": 0.164234,
+          "bayes_threshold_mean": 0.15696,
+          "policy_bayes": {
+            "n_apps": 39834,
+            "n_approved": 22625,
+            "approval_rate": 0.568,
+            "realized_default_rate": 0.14,
+            "total_net_usd": 5754337.0,
+            "net_value_per_10k_usd": 1444579.25
+          },
+          "policy_050": {
+            "n_apps": 39834,
+            "n_approved": 39061,
+            "approval_rate": 0.9806,
+            "realized_default_rate": 0.2227,
+            "total_net_usd": -35865841.25,
+            "net_value_per_10k_usd": -9003826.19
+          },
+          "fold_id": 2,
+          "n_train": 55628,
+          "train_base_rate": 0.1723,
+          "fit_eval_seconds": 3.6,
+          "strategy": "purged_rolling_origin_12m",
+          "train_range": "2012-01-01..2014-12-01",
+          "embargo_range": "2015-01-01..2015-12-01",
+          "val_range": "2016-01-01..2016-12-01",
+          "n_purged_embargo": 50823
+        },
+        {
+          "n_eval": 22958,
+          "base_rate": 0.2279,
+          "roc_auc": 0.701077,
+          "pr_auc": 0.388646,
+          "brier_score": 0.163556,
+          "ece": 0.049903,
+          "mean_pred_prob": 0.183082,
+          "bayes_threshold_mean": 0.155393,
+          "policy_bayes": {
+            "n_apps": 22958,
+            "n_approved": 11243,
+            "approval_rate": 0.4897,
+            "realized_default_rate": 0.1259,
+            "total_net_usd": 3616687.25,
+            "net_value_per_10k_usd": 1575349.44
+          },
+          "policy_050": {
+            "n_apps": 22958,
+            "n_approved": 22190,
+            "approval_rate": 0.9665,
+            "realized_default_rate": 0.2178,
+            "total_net_usd": -21499575.0,
+            "net_value_per_10k_usd": -9364742.14
+          },
+          "fold_id": 3,
+          "n_train": 106451,
+          "train_base_rate": 0.187,
+          "fit_eval_seconds": 5.25,
+          "strategy": "purged_rolling_origin_12m",
+          "train_range": "2012-01-01..2015-12-01",
+          "embargo_range": "2016-01-01..2016-12-01",
+          "val_range": "2017-01-01..2017-12-01",
+          "n_purged_embargo": 39834
+        }
+      ]
+    }
+  },
+  "inflation_deltas": {
+    "naive_censored_minus_purged": {
+      "roc_auc": 0.049281,
+      "pr_auc": -0.099913,
+      "brier_score": -0.064291,
+      "ece": -0.054554,
+      "net_value_per_10k_usd_bayes": 7920339.6,
+      "net_value_per_10k_usd_050": 13983284.51
+    },
+    "naive_terminal_minus_purged": {
+      "roc_auc": 0.014491,
+      "pr_auc": 0.003302,
+      "brier_score": -0.013677,
+      "ece": -0.056249,
+      "net_value_per_10k_usd_bayes": 2108369.36,
+      "net_value_per_10k_usd_050": 3036217.09
+    }
+  },
+  "figure_path": "figures\\phase2_leakage_gap.png"
+}
