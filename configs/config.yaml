@@ -1,0 +1,29 @@
+# Project #3 Configuration — Temporal Credit Risk & Survival Pipeline
+
+seed: 42
+
+data:
+  raw_path: "data/raw/accepted_2007_to_2018Q4.csv.gz"
+  processed_path: "data/processed/loans.parquet"
+  start_year: 2012
+  end_year: 2018
+  max_rows: 300000
+
+splits:
+  embargo_months: 12
+  rolling_windows: 3
+
+conformal:
+  target_coverage: 0.90  # 1 - alpha
+
+cost_matrix_usd:
+  currency: "USD"
+  avg_ticket_usd: 15000         # $15,000 native LendingClub unsecured personal loan scale
+  performing_net_yield: 0.16    # Net interest margin earned on performing loan
+  loss_given_default: 0.75      # Fraction of principal lost on charge-off
+  origination_cost_usd: 150     # Processing/underwriting cost per approved loan (~1% of ticket)
+
+drift:
+  psi_warning_threshold: 0.10
+  psi_alert_threshold: 0.25
+  ks_alpha: 0.01

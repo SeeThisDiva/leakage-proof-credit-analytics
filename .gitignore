@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+*.csv
+*.csv.gz
+*.parquet
+.env
+reports/runs/*.pkl
+.DS_Store
