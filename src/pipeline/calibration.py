@@ -21,6 +21,7 @@ from scipy.optimize import minimize
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss
+from sklearn.model_selection import StratifiedKFold
 
 from src.pipeline.ingest import _collect_hardware_info
 from src.pipeline.metrics import (
@@ -53,10 +54,21 @@ class PlattScalerScratch:
     def __init__(self) -> None:
         self.coef_: float = 1.0
         self.intercept_: float = 0.0
+        self._fitted: bool = False
 
     def fit(self, p_cal: np.ndarray, y_cal: np.ndarray) -> "PlattScalerScratch":
-        x = _logit(np.asarray(p_cal, dtype=np.float64))
+        p_arr = np.asarray(p_cal, dtype=np.float64)
         y = np.asarray(y_cal, dtype=np.float64)
+        if p_arr.ndim != 1 or y.ndim != 1 or p_arr.size == 0 or p_arr.shape != y.shape:
+            raise ValueError("p_cal and y_cal must be non-empty 1D arrays of identical shape.")
+        if not np.all(np.isfinite(p_arr)) or not np.all(np.isfinite(y)):
+            raise ValueError("p_cal and y_cal must contain only finite values.")
+        if not np.all((y == 0.0) | (y == 1.0)):
+            raise ValueError("y_cal must contain only binary values 0 and 1.")
+        if int(np.sum(y == 1.0)) == 0 or int(np.sum(y == 0.0)) == 0:
+            raise ValueError("y_cal must contain both binary classes 0 and 1.")
+
+        x = _logit(p_arr)
 
         def _nll_and_grad(params: np.ndarray) -> tuple[float, np.ndarray]:
             a, b = params[0], params[1]
@@ -78,17 +90,58 @@ class PlattScalerScratch:
         )
         self.coef_ = float(res.x[0])
         self.intercept_ = float(res.x[1])
+        self._fitted = True
         return self
 
     def predict_proba(self, p: np.ndarray) -> np.ndarray:
-        z = self.coef_ * _logit(np.asarray(p, dtype=np.float64)) + self.intercept_
+        if not self._fitted:
+            raise RuntimeError("PlattScalerScratch must be fit before calling predict_proba.")
+        p_arr = np.asarray(p, dtype=np.float64)
+        if p_arr.ndim != 1 or p_arr.size == 0 or not np.all(np.isfinite(p_arr)):
+            raise ValueError("p must be a non-empty 1D array of finite values.")
+        z = self.coef_ * _logit(p_arr) + self.intercept_
         return np.clip(_sigmoid(z), 0.0, 1.0)
 
 
 def log_loss_scratch(y_true: np.ndarray, y_prob: np.ndarray) -> float:
     y = np.asarray(y_true, dtype=np.float64)
-    p = np.clip(np.asarray(y_prob, dtype=np.float64), EPS, 1.0 - EPS)
+    p_raw = np.asarray(y_prob, dtype=np.float64)
+    if y.ndim != 1 or p_raw.ndim != 1 or y.size == 0 or y.shape != p_raw.shape:
+        raise ValueError("y_true and y_prob must be non-empty 1D arrays of identical shape.")
+    if not np.all(np.isfinite(y)) or not np.all(np.isfinite(p_raw)):
+        raise ValueError("y_true and y_prob must contain only finite values.")
+    if not np.all((y == 0.0) | (y == 1.0)):
+        raise ValueError("y_true must contain only binary values 0 and 1.")
+    p = np.clip(p_raw, EPS, 1.0 - EPS)
     return float(-np.mean(y * np.log(p) + (1.0 - y) * np.log(1.0 - p)))
+
+
+def split_train_cal_by_month(
+    dates_all: pl.Series, train_idx: np.ndarray, target_train_frac: float = 0.75
+) -> tuple[np.ndarray, np.ndarray]:
+    """Chronologically split train_idx into proper-train and calibration on a strict month boundary."""
+    if train_idx.size < 2:
+        raise ValueError("train_idx must contain at least 2 rows.")
+    sub_dates = dates_all[train_idx]
+    ym = (
+        sub_dates.dt.year().to_numpy().astype(np.int64) * 12
+        + (sub_dates.dt.month().to_numpy().astype(np.int64) - 1)
+    )
+    unique_ym = np.sort(np.unique(ym))
+    if unique_ym.size < 2:
+        raise ValueError("Need at least 2 distinct months to split proper_train and cal cleanly.")
+
+    target_n = int(round(train_idx.size * target_train_frac))
+    counts = np.array([int(np.sum(ym == m)) for m in unique_ym], dtype=np.int64)
+    cum = np.cumsum(counts)
+    # Exclude the last month so calibration is always non-empty; choose closest boundary to target_n.
+    best_k = int(np.argmin(np.abs(cum[:-1] - target_n)))
+    cutoff_ym = int(unique_ym[best_k])
+    prop_idx = train_idx[ym <= cutoff_ym]
+    cal_idx = train_idx[ym > cutoff_ym]
+    if prop_idx.size == 0 or cal_idx.size == 0:
+        raise ValueError("Empty proper_train or cal split.")
+    return prop_idx, cal_idx
 
 
 def _evaluate_calibrator(y_true: np.ndarray, p_pred: np.ndarray) -> dict[str, float]:
@@ -204,17 +257,15 @@ def run_phase4(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
     ll_max_diff = 0.0
 
     for sf in folds:
-        # Strict chronological split inside training window: first 75% proper train, last 25% cal.
-        # Both remain separated from validation by the full 12-month embargo.
-        cut = int(len(sf.train_idx) * 0.75)
-        prop_idx = sf.train_idx[:cut]
-        cal_idx = sf.train_idx[cut:]
+        # Strict month-boundary chronological split inside training window:
+        # ~75% proper train, ~25% calibration with ZERO shared boundary month.
+        prop_idx, cal_idx = split_train_cal_by_month(dates_all, sf.train_idx, target_train_frac=0.75)
         val_idx = sf.val_idx
 
         max_prop_date = dates_all[prop_idx].max()
         min_cal_date = dates_all[cal_idx].min()
         max_cal_date = dates_all[cal_idx].max()
-        assert max_prop_date <= min_cal_date
+        assert max_prop_date < min_cal_date, f"Shared boundary month: {max_prop_date} vs {min_cal_date}"
         assert max_cal_date < sf.val_start
 
         prep = FoldPreprocessor()
@@ -245,7 +296,7 @@ def run_phase4(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
         p_cal_platt = platt.predict_proba(p_cal_raw)
         p_val_platt = platt.predict_proba(p_val_raw)
 
-        lr_ref = LogisticRegression(C=1e9, solver="lbfgs", tol=1e-10, max_iter=1000)
+        lr_ref = LogisticRegression(alpha=1e-9, solver="lbfgs", tol=1e-10, max_iter=1000)
         lr_ref.fit(_logit(p_cal_raw).reshape(-1, 1), y_cal)
         p_val_platt_sk = lr_ref.predict_proba(_logit(p_val_raw).reshape(-1, 1))[:, 1]
         platt_max_diff = max(platt_max_diff, float(np.max(np.abs(p_val_platt - p_val_platt_sk))))
@@ -271,6 +322,29 @@ def run_phase4(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
         va_p0 = np.clip(np.minimum(p_val_p0p1[:, 0], p_val_p0p1[:, 1]), 0.0, 1.0)
         va_p1 = np.clip(np.maximum(p_val_p0p1[:, 0], p_val_p0p1[:, 1]), 0.0, 1.0)
         va_mean_width = float(np.mean(va_p1 - va_p0))
+
+        # 4. Out-of-fold calibrated scores strictly inside cal_idx (5-fold StratifiedKFold)
+        # so downstream Phase 5 (conformal) and Phase 6 (threshold grid) have ZERO in-sample bias.
+        p_cal_platt_oof = np.empty_like(p_cal_raw, dtype=np.float64)
+        p_cal_iso_oof = np.empty_like(p_cal_raw, dtype=np.float64)
+        p_cal_va_oof = np.empty_like(p_cal_raw, dtype=np.float64)
+        skf_cal = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+        for tr_c, ev_c in skf_cal.split(p_cal_raw, y_cal):
+            pl_k = PlattScalerScratch().fit(p_cal_raw[tr_c], y_cal[tr_c])
+            p_cal_platt_oof[ev_c] = pl_k.predict_proba(p_cal_raw[ev_c])
+
+            iso_k = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
+            iso_k.fit(p_cal_raw[tr_c], y_cal[tr_c])
+            p_cal_iso_oof[ev_c] = np.clip(iso_k.predict(p_cal_raw[ev_c]), 0.0, 1.0)
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                va_k = VennAbers()
+                va_k.fit(np.column_stack([1.0 - p_cal_raw[tr_c], p_cal_raw[tr_c]]), y_cal[tr_c], precision=4)
+                p_ev_prime, _ = va_k.predict_proba(
+                    np.column_stack([1.0 - p_cal_raw[ev_c], p_cal_raw[ev_c]])
+                )
+            p_cal_va_oof[ev_c] = np.clip(p_ev_prime[:, 1], 0.0, 1.0)
 
         # Check sklearn parity on Brier / log_loss
         brier_max_diff = max(
@@ -355,6 +429,9 @@ def run_phase4(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
                     "p_platt": p_cal_platt.astype(np.float32),
                     "p_isotonic": p_cal_iso.astype(np.float32),
                     "p_venn_abers": p_cal_va.astype(np.float32),
+                    "p_platt_oof": p_cal_platt_oof.astype(np.float32),
+                    "p_isotonic_oof": p_cal_iso_oof.astype(np.float32),
+                    "p_venn_abers_oof": p_cal_va_oof.astype(np.float32),
                 }
             )
         )

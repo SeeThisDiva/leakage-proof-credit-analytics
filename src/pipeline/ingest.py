@@ -72,7 +72,13 @@ def _compute_stratified_quotas(
     year_counts: dict[int, int], max_rows: int
 ) -> dict[int, int]:
     """Allocate exact integer sample quotas per year summing to min(max_rows, total)."""
+    if max_rows <= 0:
+        raise ValueError("max_rows must be > 0.")
+    if not year_counts:
+        raise ValueError("year_counts must be non-empty.")
     total = sum(year_counts.values())
+    if total <= 0:
+        raise ValueError("year_counts total must be > 0.")
     if max_rows >= total:
         return dict(year_counts)
 
@@ -145,6 +151,10 @@ def run_phase1(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
     start_year = int(cfg["data"]["start_year"])
     end_year = int(cfg["data"]["end_year"])
     max_rows = int(cfg["data"]["max_rows"])
+    if start_year > end_year:
+        raise ValueError(f"start_year ({start_year}) must be <= end_year ({end_year}).")
+    if max_rows <= 0:
+        raise ValueError(f"max_rows ({max_rows}) must be > 0.")
 
     if not raw_path.exists():
         raise FileNotFoundError(f"Raw dataset not found at {raw_path}")
@@ -217,12 +227,24 @@ def run_phase1(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
         )
     )
 
-    # Check population year counts first so we can allocate exact proportional quotas.
-    year_counts_df = (
-        filtered_lf.group_by(pl.col("issue_date").dt.year().alias("issue_year"))
+    # Consolidate year counts and null last_pymnt_date counts into a single lazy pass
+    # over the minimal columns (avoiding redundant .csv.gz decompressions).
+    meta_stats_df = (
+        filtered_lf.select(
+            [
+                pl.col("issue_date").dt.year().alias("issue_year"),
+                pl.col("loan_status"),
+                pl.col("last_pymnt_date").is_null().alias("_is_null_pay"),
+            ]
+        )
+        .group_by(["issue_year", "loan_status", "_is_null_pay"])
         .len()
-        .sort("issue_year")
         .collect()
+    )
+    year_counts_df = (
+        meta_stats_df.group_by("issue_year")
+        .agg(pl.col("len").sum().alias("len"))
+        .sort("issue_year")
     )
     year_counts = {
         int(row["issue_year"]): int(row["len"])
@@ -231,13 +253,11 @@ def run_phase1(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
     filtered_row_count = sum(year_counts.values())
     quotas = _compute_stratified_quotas(year_counts, max_rows)
 
-    # Check null last_pymnt_date count in full filtered population before sampling.
     null_last_pymnt_by_status_df = (
-        filtered_lf.filter(pl.col("last_pymnt_date").is_null())
+        meta_stats_df.filter(pl.col("_is_null_pay"))
         .group_by("loan_status")
-        .len()
+        .agg(pl.col("len").sum().alias("len"))
         .sort("len", descending=True)
-        .collect()
     )
     null_last_pymnt_population = {
         row["loan_status"]: int(row["len"])

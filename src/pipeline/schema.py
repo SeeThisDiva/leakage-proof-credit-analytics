@@ -215,6 +215,12 @@ def get_feature_matrix(
 ) -> pl.DataFrame:
     """Return strictly origination-only features, refusing any quarantined column."""
     requested = list(feature_cols)
+    if not requested:
+        raise ValueError("feature_cols must be non-empty.")
+    if len(set(requested)) != len(requested):
+        seen: set[str] = set()
+        dupes = sorted({c for c in requested if c in seen or seen.add(c)})
+        raise ValueError(f"Duplicate feature columns requested: {dupes}")
     forbidden = (
         set(POST_ORIGINATION_COLUMNS)
         | set(TARGET_COLUMNS)

@@ -24,6 +24,7 @@ from src.pipeline.metrics import (
     bayes_optimal_threshold,
     brier_score_scratch,
     expected_calibration_error_scratch,
+    format_usd_millions,
     portfolio_net_value_per_10k_usd,
     pr_auc_scratch,
     roc_auc_scratch,
@@ -53,10 +54,14 @@ def _ordinal_to_date(ym: int) -> date:
 
 def _dates_to_ym_array(dates: np.ndarray | list[date] | pl.Series) -> np.ndarray:
     if isinstance(dates, pl.Series):
+        if dates.null_count() > 0:
+            raise ValueError("dates must not contain null values.")
         years = dates.dt.year().to_numpy().astype(np.int64)
         months = dates.dt.month().to_numpy().astype(np.int64)
         return years * 12 + (months - 1)
     arr = list(dates)
+    if any(d is None for d in arr):
+        raise ValueError("dates must not contain null values.")
     return np.fromiter((_ym_ordinal(d) for d in arr), dtype=np.int64, count=len(arr))
 
 
@@ -184,12 +189,22 @@ class FoldPreprocessor:
 
     def fit(self, X_train: pl.DataFrame) -> "FoldPreprocessor":
         X_clean = get_feature_matrix(X_train)
+        if X_clean.height == 0:
+            raise ValueError("X_train must be non-empty.")
         self.medians_ = {}
         self.cat_maps_ = {}
 
         for col in NUMERIC_ORIGINATION_FEATURES:
-            med = X_clean[col].median()
-            self.medians_[col] = float(med) if med is not None else 0.0
+            s = X_clean[col]
+            if s.dtype.is_float():
+                s = X_clean.select(
+                    pl.when(pl.col(col).is_finite())
+                    .then(pl.col(col))
+                    .otherwise(None)
+                    .alias(col)
+                )[col]
+            med = s.median()
+            self.medians_[col] = float(med) if (med is not None and np.isfinite(float(med))) else 0.0
 
         for col in CATEGORICAL_ORIGINATION_FEATURES:
             uniq = (
@@ -214,12 +229,24 @@ class FoldPreprocessor:
         for j, col in enumerate(self.feature_order_):
             if col in self.medians_:
                 med = self.medians_[col]
-                out[:, j] = (
-                    X_clean[col]
-                    .fill_null(med)
-                    .cast(pl.Float32)
-                    .to_numpy()
-                )
+                if X_clean[col].dtype.is_float():
+                    arr = (
+                        X_clean.select(
+                            pl.when(pl.col(col).is_finite())
+                            .then(pl.col(col))
+                            .otherwise(med)
+                            .cast(pl.Float32)
+                            .alias(col)
+                        )[col].to_numpy()
+                    )
+                else:
+                    arr = (
+                        X_clean[col]
+                        .fill_null(med)
+                        .cast(pl.Float32)
+                        .to_numpy()
+                    )
+                out[:, j] = arr
             else:
                 mapping = self.cat_maps_[col]
                 mapped = (
@@ -425,7 +452,7 @@ def _plot_leakage_gap(metrics: dict[str, Any], out_path: Path) -> None:
         ax_val.text(
             bar.get_x() + bar.get_width() / 2.0,
             v + offset,
-            f"${v:,.2f}M",
+            format_usd_millions(v * 1e6),
             ha="center",
             va=va,
             fontsize=9.5,

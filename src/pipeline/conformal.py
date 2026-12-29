@@ -18,6 +18,7 @@ import yaml
 from mapie.classification import SplitConformalClassifier
 from mapie.metrics.classification import classification_coverage_score
 
+from src.pipeline.calibration import split_train_cal_by_month
 from src.pipeline.ingest import _collect_hardware_info
 from src.pipeline.schema import CONFIG_PATH, PROJECT_ROOT, get_feature_matrix, get_peak_rss_mb
 from src.pipeline.splits import FoldPreprocessor, PurgedRollingOriginSplitter
@@ -39,8 +40,16 @@ class SplitConformalBinaryClassifier:
 
     @staticmethod
     def _nonconformity_scores(p_pos: np.ndarray, y: np.ndarray) -> np.ndarray:
-        p = np.clip(np.asarray(p_pos, dtype=np.float64), 0.0, 1.0)
-        yt = np.asarray(y, dtype=np.int64)
+        p_arr = np.asarray(p_pos, dtype=np.float64)
+        yt_f = np.asarray(y, dtype=np.float64)
+        if p_arr.ndim != 1 or yt_f.ndim != 1 or p_arr.size == 0 or p_arr.shape != yt_f.shape:
+            raise ValueError("p_pos and y must be non-empty 1D arrays of identical shape.")
+        if not np.all(np.isfinite(p_arr)) or not np.all(np.isfinite(yt_f)):
+            raise ValueError("p_pos and y must contain only finite values.")
+        if not np.all((yt_f == 0.0) | (yt_f == 1.0)):
+            raise ValueError("y must contain only binary values 0 and 1.")
+        p = np.clip(p_arr, 0.0, 1.0)
+        yt = yt_f.astype(np.int64)
         p_true = np.where(yt == 1, p, 1.0 - p)
         return 1.0 - p_true
 
@@ -49,18 +58,26 @@ class SplitConformalBinaryClassifier:
     ) -> "SplitConformalBinaryClassifier":
         scores = self._nonconformity_scores(p_pos_cal, y_cal)
         n = int(scores.size)
-        if n == 0:
-            raise ValueError("Calibration set must be non-empty.")
-        level = min(1.0, math.ceil((n + 1) * (1.0 - self.alpha)) / float(n))
-        self.q_hat_ = float(np.quantile(scores, level, method="higher"))
+        # Exact finite-sample split conformal quantile: k = ceil((n + 1) * (1 - alpha)).
+        # If k > n (small sample), return +inf to preserve the >= 1 - alpha guarantee.
+        k = math.ceil((n + 1) * (1.0 - self.alpha))
+        if k > n:
+            self.q_hat_ = float("inf")
+            self.quantile_level_ = 1.0
+        else:
+            sorted_scores = np.sort(scores)
+            self.q_hat_ = float(sorted_scores[k - 1])
+            self.quantile_level_ = float(k) / float(n)
         self.n_cal_ = n
-        self.quantile_level_ = level
         return self
 
     def predict_set(self, p_pos: np.ndarray) -> np.ndarray:
         if self.q_hat_ is None:
             raise RuntimeError("Call fit_calibration before predict_set.")
-        p = np.clip(np.asarray(p_pos, dtype=np.float64), 0.0, 1.0)
+        p_arr = np.asarray(p_pos, dtype=np.float64)
+        if p_arr.ndim != 1 or p_arr.size == 0 or not np.all(np.isfinite(p_arr)):
+            raise ValueError("p_pos must be a non-empty 1D array of finite values.")
+        p = np.clip(p_arr, 0.0, 1.0)
         s0 = p  # 1 - (1 - p)
         s1 = 1.0 - p
         sets = np.column_stack([s0 <= self.q_hat_, s1 <= self.q_hat_])
@@ -68,9 +85,14 @@ class SplitConformalBinaryClassifier:
 
 
 def evaluate_conformal_sets(y_true: np.ndarray, pred_sets: np.ndarray) -> dict[str, float]:
-    yt = np.asarray(y_true, dtype=np.int64)
+    yt_f = np.asarray(y_true, dtype=np.float64)
     ps = np.asarray(pred_sets, dtype=bool)
-    if ps.shape != (yt.size, 2) or yt.size == 0:
+    if yt_f.ndim != 1 or yt_f.size == 0 or not np.all(np.isfinite(yt_f)):
+        raise ValueError("y_true must be a non-empty 1D array of finite binary labels.")
+    if not np.all((yt_f == 0.0) | (yt_f == 1.0)):
+        raise ValueError("y_true must contain only binary values 0 and 1.")
+    yt = yt_f.astype(np.int64)
+    if ps.shape != (yt.size, 2):
         raise ValueError("pred_sets must have shape (len(y_true), 2).")
 
     covered = ps[np.arange(yt.size), yt]
@@ -98,9 +120,7 @@ def _verify_mapie_parity(
     """Compare scratch SplitConformalBinaryClassifier vs MAPIE SplitConformalClassifier on Fold 1."""
     splitter = PurgedRollingOriginSplitter(embargo_months=12, n_windows=1)
     sf = splitter.split(df_term["issue_date"])[0]
-    cut = int(len(sf.train_idx) * 0.75)
-    prop_idx = sf.train_idx[:cut]
-    cal_idx = sf.train_idx[cut:]
+    prop_idx, cal_idx = split_train_cal_by_month(df_term["issue_date"], sf.train_idx, target_train_frac=0.75)
     val_idx = sf.val_idx
 
     X_all = get_feature_matrix(df_term)
@@ -256,15 +276,17 @@ def run_phase5(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
 
         by_method: dict[str, Any] = {}
         pred_set_cols: dict[str, np.ndarray] = {}
-        for key, col in (
-            ("raw", "p_raw"),
-            ("platt", "p_platt"),
-            ("venn_abers", "p_venn_abers"),
+        # Use strictly out-of-fold calibrated scores inside cal_idx for Platt and Venn-ABERS
+        # to eliminate in-sample calibration reuse bias when fitting conformal q_hat.
+        for key, cal_col, oot_col in (
+            ("raw", "p_raw", "p_raw"),
+            ("platt", "p_platt_oof", "p_platt"),
+            ("venn_abers", "p_venn_abers_oof", "p_venn_abers"),
         ):
             sc = SplitConformalBinaryClassifier(alpha=alpha).fit_calibration(
-                c_sub[col].to_numpy(), c_sub["y_true"].to_numpy()
+                c_sub[cal_col].to_numpy(), c_sub["y_true"].to_numpy()
             )
-            ps = sc.predict_set(o_sub[col].to_numpy())
+            ps = sc.predict_set(o_sub[oot_col].to_numpy())
             res = evaluate_conformal_sets(o_sub["y_true"].to_numpy(), ps)
             res["q_hat"] = round(float(sc.q_hat_), 6)
             res["below_target"] = bool(res["coverage"] < target_cov)

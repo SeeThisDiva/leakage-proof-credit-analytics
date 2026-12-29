@@ -44,6 +44,11 @@ def psi_numeric_scratch(
     eps: float = 1e-6,
 ) -> float:
     """Compute Population Stability Index (PSI) using quantile bins fit strictly on reference."""
+    if n_bins < 1:
+        raise ValueError("n_bins must be >= 1.")
+    if not np.isfinite(float(eps)) or float(eps) <= 0.0:
+        raise ValueError("eps must be finite and > 0.")
+
     ref = np.asarray(reference, dtype=np.float64)
     cur = np.asarray(current, dtype=np.float64)
     ref = ref[np.isfinite(ref)]
@@ -53,13 +58,26 @@ def psi_numeric_scratch(
 
     qs = np.linspace(0.0, 1.0, n_bins + 1)
     edges = np.unique(np.quantile(ref, qs))
-    if edges.size <= 2:
-        return 0.0
-    edges[0] = -np.inf
-    edges[-1] = np.inf
-
-    ref_counts, _ = np.histogram(ref, bins=edges)
-    cur_counts, _ = np.histogram(cur, bins=edges)
+    if edges.size == 1:
+        # Constant reference value c: partition into (< c, == c, > c) so shifts still alert.
+        c = float(edges[0])
+        ref_counts = np.array(
+            [np.sum(ref < c), np.sum(ref == c), np.sum(ref > c)], dtype=np.float64
+        )
+        cur_counts = np.array(
+            [np.sum(cur < c), np.sum(cur == c), np.sum(cur > c)], dtype=np.float64
+        )
+    elif edges.size == 2:
+        # Binary/two-value numeric reference: split at midpoint into 2 bins.
+        mid = 0.5 * (float(edges[0]) + float(edges[1]))
+        bins = np.array([-np.inf, mid, np.inf], dtype=np.float64)
+        ref_counts, _ = np.histogram(ref, bins=bins)
+        cur_counts, _ = np.histogram(cur, bins=bins)
+    else:
+        edges[0] = -np.inf
+        edges[-1] = np.inf
+        ref_counts, _ = np.histogram(ref, bins=edges)
+        cur_counts, _ = np.histogram(cur, bins=edges)
 
     e = np.clip(ref_counts / float(ref.size), eps, None)
     a = np.clip(cur_counts / float(cur.size), eps, None)
@@ -68,14 +86,25 @@ def psi_numeric_scratch(
     return float(np.sum((a - e) * np.log(a / e)))
 
 
+def _normalize_cat_value(v: Any) -> str:
+    if v is None:
+        return "__MISSING__"
+    if isinstance(v, (float, np.floating)) and math.isnan(float(v)):
+        return "__MISSING__"
+    return str(v)
+
+
 def psi_categorical_scratch(
     reference: np.ndarray,
     current: np.ndarray,
     eps: float = 1e-6,
 ) -> float:
     """Compute categorical PSI over the union of categories with epsilon smoothing."""
-    ref_s = [str(v) if v is not None else "__MISSING__" for v in reference]
-    cur_s = [str(v) if v is not None else "__MISSING__" for v in current]
+    if not np.isfinite(float(eps)) or float(eps) <= 0.0:
+        raise ValueError("eps must be finite and > 0.")
+
+    ref_s = [_normalize_cat_value(v) for v in reference]
+    cur_s = [_normalize_cat_value(v) for v in current]
     n_ref = len(ref_s)
     n_cur = len(cur_s)
     if n_ref == 0 or n_cur == 0:
@@ -135,9 +164,16 @@ def ks_2samp_scratch(
 def classify_psi(
     psi: float, warn_threshold: float = 0.10, alert_threshold: float = 0.25
 ) -> str:
-    if psi >= alert_threshold:
+    val = float(psi)
+    w_thr = float(warn_threshold)
+    a_thr = float(alert_threshold)
+    if not np.isfinite(val) or val < 0.0:
+        raise ValueError(f"psi must be finite and >= 0, got {psi}.")
+    if not (np.isfinite(w_thr) and np.isfinite(a_thr) and 0.0 <= w_thr <= a_thr):
+        raise ValueError("Thresholds must be finite with 0 <= warn_threshold <= alert_threshold.")
+    if val >= a_thr:
         return "ALERT"
-    if psi >= warn_threshold:
+    if val >= w_thr:
         return "WARNING"
     return "OK"
 
@@ -209,12 +245,23 @@ def _plot_drift_dashboard(
     ax2.grid(alpha=0.3, linestyle="--")
 
     ax2_r = ax2.twinx()
-    ax2_r.bar(s_xs, psi_vals, color="#d97706", alpha=0.35, width=0.72, label="Score PSI (vs Window 1 cal)")
+    ax2_r.bar(s_xs, psi_vals, color="#d97706", alpha=0.35, width=0.72, label="Score PSI (vs own fold cal)")
     ax2_r.set_ylabel("Predicted risk score PSI", color="#b45309")
+    max_psi_bar = max(psi_vals) if psi_vals else 0.10
+    ax2_r.set_ylim(0.0, max(0.12, max_psi_bar * 1.45))
 
     lines_l, labels_l = ax2.get_legend_handles_labels()
     lines_r, labels_r = ax2_r.get_legend_handles_labels()
-    ax2.legend(lines_l + lines_r, labels_l + labels_r, fontsize=8.0, loc="lower left", ncol=3)
+    ax2.legend(
+        lines_l + lines_r,
+        labels_l + labels_r,
+        fontsize=8.0,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.02),
+        ncol=3,
+        framealpha=0.92,
+    )
+    ax2.set_ylim(0.75, 0.99)
     ax2.set_title("Conformal Coverage Decay vs Predicted Risk Score PSI (2015-01 to 2017-12)", fontsize=10.5)
 
     plt.tight_layout(rect=[0, 0, 1, 0.965])
@@ -300,28 +347,41 @@ def run_phase7(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
         p5 = json.load(fh)
     cov_by_ym = {r["ym"]: r for r in p5["monthly_coverage"]}
 
-    ref_score_raw = cal_preds.filter(pl.col("fold_id") == 1)["p_raw"].to_numpy()
-    ref_score_va = cal_preds.filter(pl.col("fold_id") == 1)["p_venn_abers"].to_numpy()
+    # Compare each OOT month against its own deployed fold's calibration score reference
+    # (avoiding model-retraining shift), while also recording fixed Window-1 baseline PSI.
+    ref_fold1_raw = cal_preds.filter(pl.col("fold_id") == 1)["p_raw"].to_numpy()
+    ref_by_fold_raw = {
+        fid: cal_preds.filter(pl.col("fold_id") == fid)["p_raw"].to_numpy()
+        for fid in (1, 2, 3)
+    }
+    ref_by_fold_va = {
+        fid: cal_preds.filter(pl.col("fold_id") == fid)["p_venn_abers"].to_numpy()
+        for fid in (1, 2, 3)
+    }
     score_cov_rows: list[dict[str, Any]] = []
     oot_yms = (
-        oot_preds.select(["issue_year", "issue_month"])
+        oot_preds.select(["fold_id", "issue_year", "issue_month"])
         .unique()
         .sort(["issue_year", "issue_month"])
         .iter_rows(named=True)
     )
     for key in oot_yms:
+        fid = int(key["fold_id"])
         yr, mo = int(key["issue_year"]), int(key["issue_month"])
         ym = f"{yr:04d}-{mo:02d}"
         sub = oot_preds.filter((pl.col("issue_year") == yr) & (pl.col("issue_month") == mo))
-        s_psi_raw = psi_numeric_scratch(ref_score_raw, sub["p_raw"].to_numpy())
-        s_psi_va = psi_numeric_scratch(ref_score_va, sub["p_venn_abers"].to_numpy())
+        s_psi_raw = psi_numeric_scratch(ref_by_fold_raw[fid], sub["p_raw"].to_numpy())
+        s_psi_va = psi_numeric_scratch(ref_by_fold_va[fid], sub["p_venn_abers"].to_numpy())
+        s_psi_f1 = psi_numeric_scratch(ref_fold1_raw, sub["p_raw"].to_numpy())
         c_row = cov_by_ym[ym]
         score_cov_rows.append(
             {
                 "ym": ym,
+                "fold_id": fid,
                 "year": yr,
                 "score_psi_raw": round(s_psi_raw, 5),
                 "score_psi_venn_abers": round(s_psi_va, 5),
+                "score_psi_vs_fold1_raw": round(s_psi_f1, 5),
                 "conformal_coverage_raw": c_row["raw_coverage"],
                 "conformal_coverage_va": c_row["venn_abers_coverage"],
                 "below_90_raw": c_row["below_target_raw"],

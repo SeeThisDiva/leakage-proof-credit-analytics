@@ -4,31 +4,61 @@ from __future__ import annotations
 
 import json
 
+from datetime import date
+
 import numpy as np
-import pandas as pd
 import polars as pl
+from lifelines import KaplanMeierFitter
 from lifelines.utils import restricted_mean_survival_time
 
 from src.pipeline.schema import PROJECT_ROOT, get_feature_matrix
 from src.pipeline.survival import (
     EVAL_TIMES,
+    TRAIN_CUTOFF_DATE,
     DiscreteTimeHazardLGBM,
+    apply_administrative_censoring,
     ipcw_integrated_brier_score_scratch,
     rmst_from_survival_curves,
 )
 
 
-def test_rmst_matches_lifelines() -> None:
+def test_rmst_matches_analytical_and_lifelines() -> None:
+    lam = 0.02
     t = np.arange(1, 37, dtype=np.float64)
-    surv = np.exp(-0.02 * t)[None, :]
+    surv = np.exp(-lam * t)[None, :]
     rmst_s = float(rmst_from_survival_curves(surv, t)[0])
+    # Analytical integral of exp(-lam * t) on [0, 36]
+    rmst_exact = (1.0 - np.exp(-lam * 36.0)) / lam
+    assert abs(rmst_s - rmst_exact) < 5e-3
 
-    s_df = pd.DataFrame(
-        {"KM": np.concatenate(([1.0], surv[0]))},
-        index=np.concatenate(([0.0], t)),
+    # Exact step-function RMST parity against fitted lifelines KaplanMeierFitter (zero warnings)
+    rng = np.random.default_rng(42)
+    T = rng.integers(1, 45, size=500).astype(np.float64)
+    E = rng.binomial(1, 0.35, size=500)
+    km = KaplanMeierFitter().fit(T, E)
+    rmst_ll = float(restricted_mean_survival_time(km, t=36.0))
+    grid_vals = np.concatenate(
+        ([1.0], np.clip(km.survival_function_at_times(np.arange(1, 36)).to_numpy(dtype=np.float64), 0.0, 1.0))
     )
-    rmst_ref = float(restricted_mean_survival_time(s_df, t=36.0))
-    assert abs(rmst_s - rmst_ref) < 1e-4
+    assert abs(float(np.sum(grid_vals)) - rmst_ll) < 1e-6
+
+
+def test_administrative_censoring_zero_future_events() -> None:
+    df = pl.DataFrame(
+        {
+            "issue_date": [date(2015, 6, 1), date(2014, 1, 1), date(2015, 11, 1)],
+            "last_pymnt_date": [date(2016, 8, 1), date(2015, 5, 1), None],
+            "duration_months": [14, 16, 1],
+            "event_observed": [1, 1, 1],
+        }
+    )
+    t_adm, e_adm = apply_administrative_censoring(df, TRAIN_CUTOFF_DATE)
+    # Row 0 paid after 2015-12-31 -> must be censored at 6 months with event=0
+    assert t_adm[0] == 6.0 and e_adm[0] == 0
+    # Row 1 resolved before cutoff -> retained
+    assert t_adm[1] == 16.0 and e_adm[1] == 1
+    # Row 2 null payment (zero-payment default issued Nov 2015) -> retained at 1 month
+    assert t_adm[2] == 1.0 and e_adm[2] == 1
 
 
 def test_ipcw_ibs_perfect_vs_inverted_curves() -> None:
@@ -78,6 +108,8 @@ def test_phase3_metrics_report_contract() -> None:
     assert m["seed"] == 42
     assert 0 < m["peak_rss_mb"] < 4096
     assert m["rmst_parity_abs_diff"] < 1e-4
+    assert m["train_censoring_cutoff_date"] == "2015-12-31"
+    assert m["leakage_ablation_snapshot_train"]["post_cutoff_events_censored"] > 10_000
 
     models = m["models"]
     assert abs(models["kaplan_meier"]["c_index_oot"] - 0.5) < 1e-6

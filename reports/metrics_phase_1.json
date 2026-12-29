@@ -40,8 +40,8 @@
     "numpy_version": "2.5.5"
   },
   "snapshot_date": "2019-03-01",
-  "runtime_seconds": 60.84,
-  "peak_rss_mb": 1217.0,
+  "runtime_seconds": 39.16,
+  "peak_rss_mb": 1361.26,
   "peak_rss_limit_mb": 4096,
   "raw_file": "data\\raw\\accepted_2007_to_2018Q4.csv.gz",
   "raw_columns_total": 151,

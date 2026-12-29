@@ -22,7 +22,7 @@ def test_platt_scaler_matches_sklearn() -> None:
     scratch = PlattScalerScratch().fit(p_raw[:2000], y[:2000])
     p_s = scratch.predict_proba(p_raw[2000:])
 
-    lr = LogisticRegression(C=1e6, solver="lbfgs", max_iter=500)
+    lr = LogisticRegression(alpha=1e-6, solver="lbfgs", max_iter=500)
     lr.fit(_logit(p_raw[:2000]).reshape(-1, 1), y[:2000])
     p_ref = lr.predict_proba(_logit(p_raw[2000:]).reshape(-1, 1))[:, 1]
 
@@ -43,14 +43,21 @@ def test_phase4_report_and_caches_valid() -> None:
     assert len(m["windows"]) == 3
     assert (PROJECT_ROOT / m["figure_path"]).exists()
 
-    # Check strict date ordering: proper_train <= cal < embargo < val
+    # Check strict month-boundary date ordering: proper_train < cal < embargo < val
     for w in m["windows"]:
         pt_end = date.fromisoformat(w["proper_train_range"].split("..")[1])
         cal_start, cal_end = (date.fromisoformat(s) for s in w["cal_range"].split(".."))
         val_start = date.fromisoformat(w["val_range"].split("..")[0])
-        assert pt_end <= cal_start
+        assert pt_end < cal_start
         gap_months = (val_start.year - cal_end.year) * 12 + (val_start.month - cal_end.month)
         assert gap_months > 12
+
+    cal_df = pl.read_parquet(PROJECT_ROOT / m["caches"]["cal_preds"])
+    for col in ("p_platt_oof", "p_isotonic_oof", "p_venn_abers_oof"):
+        assert col in cal_df.columns
+        arr = cal_df[col].to_numpy()
+        assert np.all(np.isfinite(arr))
+        assert np.all((arr >= 0.0) & (arr <= 1.0))
 
     oot_df = pl.read_parquet(PROJECT_ROOT / m["caches"]["oot_preds"])
     for col in ("p_raw", "p_platt", "p_isotonic", "p_venn_abers", "va_p0", "va_p1"):

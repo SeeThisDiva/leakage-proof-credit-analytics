@@ -39,42 +39,47 @@
     "polars_version": "2.2.0",
     "numpy_version": "2.5.5"
   },
-  "skip_ingest": true,
-  "runtime_seconds": 87.5,
-  "peak_rss_mb": 990.34,
+  "skip_ingest": false,
+  "runtime_seconds": 145.44,
+  "peak_rss_mb": 1431.38,
   "peak_rss_limit_mb": 4096,
   "phase_timings_seconds": {
-    "phase_2_splits": 46.47,
-    "phase_3_survival": 28.86,
-    "phase_4_calibration": 5.73,
+    "phase_1_ingest": 39.23,
+    "phase_2_splits": 45.17,
+    "phase_3_survival": 46.63,
+    "phase_4_calibration": 6.39,
     "phase_5_conformal": 1.43,
-    "phase_6_optimizer": 1.1,
-    "phase_7_drift": 3.91
+    "phase_6_optimizer": 1.33,
+    "phase_7_drift": 5.25
   },
   "phase_runs": {
+    "phase_1_ingest": {
+      "runtime_seconds": 39.23,
+      "peak_rss_mb": 1361.26
+    },
     "phase_2_splits": {
-      "runtime_seconds": 46.47,
-      "peak_rss_mb": 675.79
+      "runtime_seconds": 45.17,
+      "peak_rss_mb": 1361.26
     },
     "phase_3_survival": {
-      "runtime_seconds": 28.86,
-      "peak_rss_mb": 990.34
+      "runtime_seconds": 46.63,
+      "peak_rss_mb": 1431.38
     },
     "phase_4_calibration": {
-      "runtime_seconds": 5.73,
-      "peak_rss_mb": 990.34
+      "runtime_seconds": 6.39,
+      "peak_rss_mb": 1431.38
     },
     "phase_5_conformal": {
       "runtime_seconds": 1.43,
-      "peak_rss_mb": 990.34
+      "peak_rss_mb": 1431.38
     },
     "phase_6_optimizer": {
-      "runtime_seconds": 1.1,
-      "peak_rss_mb": 990.34
+      "runtime_seconds": 1.33,
+      "peak_rss_mb": 1431.38
     },
     "phase_7_drift": {
-      "runtime_seconds": 3.91,
-      "peak_rss_mb": 990.34
+      "runtime_seconds": 5.25,
+      "peak_rss_mb": 1431.38
     }
   },
   "headline_metrics": {
@@ -82,13 +87,13 @@
     "censor_rate_overall": 0.4104,
     "leakage_roc_auc_gap_censored_as_zero": 0.049281,
     "leakage_usd_gap_censored_as_zero_per_10k": 7920339.6,
-    "hazard_lgbm_c_index": 0.703184,
-    "hazard_lgbm_ibs_36m": 0.048417,
-    "raw_oot_ece": 0.064747,
-    "venn_abers_oot_ece": 0.048453,
+    "hazard_lgbm_c_index": 0.690814,
+    "hazard_lgbm_ibs_36m": 0.110907,
+    "raw_oot_ece": 0.063714,
+    "venn_abers_oot_ece": 0.04778,
     "conformal_months_below_90_raw": 36,
-    "best_calibrated_policy": "venn_abers_bayes",
-    "best_calibrated_usd_per_10k": 2290210.38,
-    "drift_corr_psi_vs_coverage": 0.0629
+    "best_calibrated_policy": "venn_abers_cost_grid",
+    "best_calibrated_usd_per_10k": 2274535.65,
+    "drift_corr_psi_vs_coverage": 0.1015
   }
 }

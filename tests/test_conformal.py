@@ -34,8 +34,8 @@ def test_phase5_metrics_and_mapie_parity() -> None:
 
     assert m["seed"] == 42
     assert 0 < m["peak_rss_mb"] < 4096
-    assert m["mapie_parity"]["set_exact_match_rate"] >= 0.999
-    assert m["mapie_parity"]["coverage_abs_diff"] < 1e-3
+    assert m["mapie_parity"]["set_exact_match_rate"] >= 0.999999
+    assert m["mapie_parity"]["coverage_abs_diff"] < 1e-6
     assert len(m["windows"]) == 3
     assert m["months_total"] == 36
     assert (PROJECT_ROOT / m["figure_path"]).exists()

@@ -84,3 +84,35 @@ Track every bug that took more than one debugging cycle, every leaked feature ca
 - **What actually happened:** Exact from-scratch KS matched SciPy to `1.11e-16`. Feature covariate PSI caught real drift (`int_rate` `0.242` WARNING in 2015, `0.185` in 2016; `revol_util` `0.227` WARNING and `application_type` **`1.107` ALERT** in 2017 after `Joint App` rollout). However, **predicted-score PSI stayed `"OK"` (`< 0.10`, mean `0.020–0.055`) across all three windows**, with near-zero correlation (`r = +0.0629`) to monthly conformal coverage decay.
 - **Root cause:** Score PSI only monitors $P(\hat{y})$, NOT $P(y \mid x)$ or delayed label shifts. When borrowers with identical credit scores begin defaulting at higher rates (concept/prior shift), score histograms barely move while calibration and conformal coverage degrade silently.
 - **Fix / Trade-off accepted:** Reported both feature PSI and score PSI separately in `README.md` Table C and flagged score-PSI blindness explicitly as a production monitoring failure mode requiring delayed-label calibration/coverage tracking alongside covariate PSI.
+
+---
+
+### [2026-12-28] — Stress Audit: Phase 3 snapshot outcome leakage (64.5% of training defaults occurred after 2015-12-31)
+- **Phase:** Phase 3 (Stress Audit)
+- **What I expected:** Splitting 2012–2015 train vs 2016–2018 test by `issue_year` would yield a leakage-free survival benchmark.
+- **What actually happened:** Training rows used outcomes recorded at `SNAPSHOT_DATE = 2019-03-01`. `84,053 / 114,272` (`73.6%`) training loans had `last_pymnt_date > 2015-12-31`, leaking **`12,847 / 19,910` (`64.53%`)** future defaults into the training fold and inflating censoring survival $G_{\text{train}}(36)$ (`0.2268` vs `0.0100` in test), artificially suppressing IPCW IBS from `0.1109` to `0.0484`.
+- **Root cause:** Issue-date splitting alone does not enforce point-in-time administrative censoring for longitudinal survival durations.
+- **Fix / Trade-off accepted:** Added `apply_administrative_censoring(df, date(2015, 12, 31))` so zero post-2015 events remain in training. Honest OOT benchmarks now read KM (`C=0.5000`, `IBS=0.1156`), CoxPH (`C=0.6899`, `IBS=0.1107`), and Hazard LGBM (`C=0.6908`, `IBS=0.1109`). Retained the snapshot-leaky comparison in `reports/metrics_phase_3.json["leakage_ablation_snapshot_train"]` for full transparency.
+
+### [2026-12-28] — Stress Audit: Split conformal quantile off-by-one and small-sample guarantee violation
+- **Phase:** Phase 5 (Stress Audit)
+- **What I expected:** `np.quantile(scores, min(1.0, ceil((n+1)*(1-alpha))/n), method="higher")` would exactly match the finite-sample conformal order statistic `scores[k-1]` and `MAPIE`.
+- **What actually happened:** `np.quantile(..., method="higher")` indexed `ceil(level * (n - 1))` instead of `k - 1`, causing a `0.02%` prediction-set mismatch vs `MAPIE` (`0.999784`). Worse, for small samples where `k > n` (e.g., `n=5, alpha=0.10`), clamping `level` to `1.0` returned `max(scores)` instead of `inf`, violating the finite-sample guarantee `>= 1 - alpha`.
+- **Root cause:** Conflating empirical CDF `quantile(..., method="higher")` indexing with exact 1-based conformal order statistic `k = ceil((n + 1)(1 - alpha))`.
+- **Fix / Trade-off accepted:** Replaced with exact sorted order statistic (`scores_sorted[k - 1]`, or `float("inf")` when `k > n`). Achieved exact **100.00% set match (`coverage_abs_diff = 0.0`)** against `MAPIE` `SplitConformalClassifier`.
+
+### [2026-12-28] — Stress Audit: Boundary-month split overlap and in-sample calibration reuse (Phases 4–6)
+- **Phase:** Phases 4, 5, 6 (Stress Audit)
+- **What I expected:** Slicing `sf.train_idx` at `int(0.75 * len)` cleanly separated proper-train from calibration, and downstream conformal/thresholding on `phase4_cal_preds.parquet` was out-of-sample.
+- **What actually happened:** Positional slicing split boundary months (`2013-09`, `2014-07`, `2015-07`) across proper-train and cal. Moreover, `p_platt`, `p_isotonic`, and `p_venn_abers` saved in `phase4_cal_preds.parquet` were *in-sample* calibrator predictions reused to fit conformal `q_hat` and cost-grid cutoffs.
+- **Root cause:** Missing month-boundary splitter and missing out-of-fold calibration cache.
+- **Fix / Trade-off accepted:** Added `split_train_cal_by_month()` ensuring strict `max_prop_date < min_cal_date`, plus 5-fold `StratifiedKFold` out-of-fold columns (`p_platt_oof`, `p_isotonic_oof`, `p_venn_abers_oof`) consumed by Phases 5 and 6. Post-fix, `venn_abers_cost_grid` (`+$2,274,536` / 10k apps) led all policies while `venn_abers_bayes` dropped from `+$2,290,210` to `+$1,793,096` due to honest boundary shift.
+
+### [2026-12-28] — Stress Audit: Drift blindness on constant/binary numerics & inverted red/green loss arrow in Streamlit UI
+- **Phase:** Phases 7 & 8 (Stress Audit)
+- **What I expected:** `psi_numeric_scratch` would catch all numeric shifts, and Streamlit `st.metric` would render negative dollar losses with a red downward arrow.
+- **What actually happened:**
+  1. `psi_numeric_scratch` returned `0.0` ("OK") whenever `edges.size <= 2`, silently missing 100% shifts on constant (`[5]*100 -> [999]*100`) and binary numeric features (`1% -> 99%`). `psi_categorical_scratch` split `None` (`"__MISSING__"`) from `np.nan` (`"nan"`, artificial PSI `8.48`). `classify_psi(NaN)` returned `"OK"`.
+  2. In `app/simulator.py`, formatting losses as `"$-838,971 vs 0.50 cutoff"` placed `$` before `-`, causing Streamlit 1.69 to parse `MetricDirection.UP (1)` and `MetricColor.GREEN (1)` — rendering a **green up-arrow for an -$838,971 loss**. All 5 `use_container_width=True` calls also emitted deprecation warnings.
+- **Root cause:** Unhandled degenerate quantile bin edges / NaN normalization in `drift.py`, and non-standard currency sign placement (`$-` instead of `-$`) in `app/simulator.py` and plot labels.
+- **Fix / Trade-off accepted:** Fixed 3-bin constant and 2-bin binary PSI partitioning, normalized `NaN`/`None` identically, rejected `NaN` in `classify_psi`, switched score PSI to each fold's own calibration baseline, added `format_usd` / `format_usd_millions` (`-$X,XXX`), migrated `width="stretch"`, cached data loading, vectorized `compute_threshold_curve`, and added sidebar Reset + CSV download controls.

@@ -30,10 +30,11 @@ def run_all(
 
     steps: list[tuple[str, Any]] = []
     processed_path = PROJECT_ROOT / cfg["data"]["processed_path"]
-    if not skip_ingest or not processed_path.exists():
+    phase1_report = PROJECT_ROOT / "reports" / "metrics_phase_1.json"
+    if not skip_ingest or not processed_path.exists() or not phase1_report.exists():
         steps.append(("phase_1_ingest", run_phase1))
     else:
-        print("Skipping Phase 1 ingest (using existing loans.parquet).")
+        print("Skipping Phase 1 ingest (using existing loans.parquet and metrics_phase_1.json).")
 
     steps.extend(
         [
@@ -116,9 +117,15 @@ def main() -> None:
         action="store_true",
         help="Skip Phase 1 CSV ingestion if data/processed/loans.parquet exists.",
     )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=CONFIG_PATH,
+        help="Path to YAML configuration file.",
+    )
     args = parser.parse_args()
-    run_all(skip_ingest=args.skip_ingest)
+    run_all(skip_ingest=args.skip_ingest, config_path=args.config)
 
 
 if __name__ == "__main__":
-    sys.exit(0 if main() is None else 0)
+    main()

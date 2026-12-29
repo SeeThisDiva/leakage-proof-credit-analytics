@@ -14,7 +14,11 @@ import polars as pl
 import yaml
 
 from src.pipeline.ingest import _collect_hardware_info
-from src.pipeline.metrics import bayes_optimal_threshold, portfolio_net_value_per_10k_usd
+from src.pipeline.metrics import (
+    bayes_optimal_threshold,
+    format_usd_millions,
+    portfolio_net_value_per_10k_usd,
+)
 from src.pipeline.schema import CONFIG_PATH, PROJECT_ROOT, get_peak_rss_mb
 
 matplotlib.use("Agg")
@@ -32,12 +36,15 @@ def optimize_cost_threshold_grid(
 ) -> tuple[float, dict[str, Any]]:
     """Select the scalar PD cutoff maximizing realized USD profit strictly on calibration data."""
     if grid is None:
-        grid = np.linspace(0.02, 0.60, 117)
-    best_thr = float(grid[0])
+        grid = np.linspace(0.0, 0.60, 121)
+    g = np.asarray(grid, dtype=np.float64)
+    if g.ndim != 1 or g.size == 0 or not np.all(np.isfinite(g)):
+        raise ValueError("grid must be a non-empty 1D array of finite thresholds.")
+    best_thr = float(g[0])
     best_res: dict[str, Any] | None = None
     best_val = -float("inf")
 
-    for t in grid:
+    for t in g:
         res = portfolio_net_value_per_10k_usd(
             y_cal,
             p_cal,
@@ -65,12 +72,22 @@ def optimize_f1_threshold_grid(
     """Select the PD cutoff maximizing default-class F1 score strictly on calibration data."""
     if grid is None:
         grid = np.linspace(0.05, 0.80, 76)
-    yt = np.asarray(y_cal, dtype=np.int64)
+    g = np.asarray(grid, dtype=np.float64)
+    if g.ndim != 1 or g.size == 0 or not np.all(np.isfinite(g)):
+        raise ValueError("grid must be a non-empty 1D array of finite thresholds.")
+    yt_f = np.asarray(y_cal, dtype=np.float64)
     p = np.asarray(p_cal, dtype=np.float64)
+    if yt_f.ndim != 1 or p.ndim != 1 or yt_f.size == 0 or yt_f.shape != p.shape:
+        raise ValueError("y_cal and p_cal must be non-empty 1D arrays of identical shape.")
+    if not np.all(np.isfinite(yt_f)) or not np.all(np.isfinite(p)):
+        raise ValueError("y_cal and p_cal must contain only finite values.")
+    if not np.all((yt_f == 0.0) | (yt_f == 1.0)):
+        raise ValueError("y_cal must contain only binary values 0 and 1.")
+    yt = yt_f.astype(np.int64)
 
-    best_thr = 0.50
+    best_thr = float(g[0])
     best_f1 = -1.0
-    for t in grid:
+    for t in g:
         pred = (p >= t).astype(np.int64)
         tp = float(np.sum((pred == 1) & (yt == 1)))
         fp = float(np.sum((pred == 1) & (yt == 0)))
@@ -127,19 +144,26 @@ def _plot_profit_curve(
         ax.plot(grid, vals_m, label=label, color=color, linestyle=ls, linewidth=2.1)
 
     ax.axhline(0.0, color="#1e293b", linewidth=0.9, alpha=0.8)
+    offset_map = {
+        "Venn-ABERS Bayes": (18, 22),
+        "F1-opt": (-95, -42),
+        "0.50": (-82, 34),
+    }
     for label, thr, val_usd, color in policy_points:
         ax.scatter([thr], [val_usd / 1e6], s=75, color=color, edgecolor="white", linewidth=1.2, zorder=5)
-        offset_xy = (-68, 12) if thr >= 0.45 else ((10, -24) if "F1" in label else (10, 10))
+        offset_xy = offset_map.get(label, (12, 12))
         ax.annotate(
-            f"{label}\n({thr:.2f}, ${val_usd / 1e6:,.2f}M)",
+            f"{label}\n({thr:.2f}, {format_usd_millions(val_usd)})",
             xy=(thr, val_usd / 1e6),
             xytext=offset_xy,
             textcoords="offset points",
             fontsize=8.2,
             color="#1e293b",
             fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.25", fc="#ffffff", ec="#cbd5e1", alpha=0.92),
+            arrowprops=dict(arrowstyle="-", color="#64748b", lw=0.9, shrinkA=0, shrinkB=4),
         )
-    ax.set_ylim(-10.2, 4.1)
+    ax.set_ylim(-10.2, 4.3)
 
     ax.set_xlabel("PD approval cutoff (approve if predicted PD < cutoff)")
     ax.set_ylabel("Net expected value per 10,000 applications ($M USD)")
@@ -196,9 +220,10 @@ def run_phase6(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
         ao = o_sub["loan_amnt"].to_numpy().astype(np.float64)
 
         p_raw_c, p_raw_o = c_sub["p_raw"].to_numpy(), o_sub["p_raw"].to_numpy()
-        p_pl_c, p_pl_o = c_sub["p_platt"].to_numpy(), o_sub["p_platt"].to_numpy()
+        # Use strictly out-of-fold calibrated scores inside cal_idx for learned cost-grid thresholds.
+        p_pl_c, p_pl_o = c_sub["p_platt_oof"].to_numpy(), o_sub["p_platt"].to_numpy()
         p_iso_o = o_sub["p_isotonic"].to_numpy()
-        p_va_c, p_va_o = c_sub["p_venn_abers"].to_numpy(), o_sub["p_venn_abers"].to_numpy()
+        p_va_c, p_va_o = c_sub["p_venn_abers_oof"].to_numpy(), o_sub["p_venn_abers"].to_numpy()
 
         thr_f1_raw, cal_f1 = optimize_f1_threshold_grid(yc, p_raw_c)
         thr_cost_raw, _ = optimize_cost_threshold_grid(yc, p_raw_c, ac, r, lgd, c)
