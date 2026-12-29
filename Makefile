@@ -4,16 +4,18 @@ ifeq ($(OS),Windows_NT)
 PYTHON := .venv/Scripts/python.exe
 PYTEST := .venv/Scripts/pytest.exe
 STREAMLIT := .venv/Scripts/streamlit.exe
+SETUP_CMD := python -m venv .venv && .venv/Scripts/python.exe -m pip install --upgrade pip && .venv/Scripts/pip.exe install -r requirements.txt
 RM_CACHE := $(PYTHON) -c "import shutil, pathlib; [shutil.rmtree(p, ignore_errors=True) for p in pathlib.Path('.').rglob('__pycache__')]; shutil.rmtree('.pytest_cache', ignore_errors=True)"
 else
 PYTHON := .venv/bin/python
 PYTEST := .venv/bin/pytest
 STREAMLIT := .venv/bin/streamlit
+SETUP_CMD := chmod +x setup.sh && ./setup.sh
 RM_CACHE := rm -rf __pycache__ .pytest_cache src/**/__pycache__ tests/__pycache__
 endif
 
 setup:
-	chmod +x setup.sh && ./setup.sh
+	$(SETUP_CMD)
 
 test:
 	$(PYTEST) -v tests/
