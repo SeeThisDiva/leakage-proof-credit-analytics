@@ -22,7 +22,7 @@ Track every bug that took more than one debugging cycle, every leaked feature ca
 
 ### [2026-12-28] — Expanded post-origination quarantine from 13 to 41 columns
 - **Phase:** Phase 1
-- **What I expected:** The 13 core columns in `AGENTS.md` would cover LendingClub's post-origination leaks.
+- **What I expected:** The 13 core post-origination columns would cover LendingClub's post-origination leaks.
 - **What actually happened:** Full 151-column schema inspection caught 28 additional post-origination fields: `loan_status`, `next_pymnt_d`, `last_credit_pull_d`, `total_rec_late_fee`, `funded_amnt_inv`, `out_prncp_inv`, `total_pymnt_inv`, `disbursement_method`, 14 `hardship_*` / deferral columns, and 6 `debt_settlement_*` / `settlement_*` columns.
 - **Root cause:** LendingClub snapshots append ongoing servicing, credit-pull, hardship, and settlement history alongside origination attributes.
 - **Fix / Trade-off accepted:** Quarantined all 41 columns in `POST_ORIGINATION_COLUMNS` and enforced substring + allowlist guards inside `get_feature_matrix()` and `tests/test_leakage.py`.

@@ -1,7 +1,7 @@
-# Full Stress-Test Audit Report — `temporal-credit-survival`
+# Full Stress-Test Audit Report — `leakage-proof-credit-analytics`
 
 **Date:** 2026-12-28  
-**Scope:** End-to-end audit, adversarial stress testing, bug remediation, full pipeline re-run (Phases 1–8), and interactive Streamlit simulator verification against `AGENTS.md` and `PROJECT_3_GUIDE.md`.
+**Scope:** End-to-end audit, adversarial stress testing, bug remediation, full pipeline re-run (Phases 1–8), and interactive Streamlit simulator verification against repository leakage and reproducibility requirements.
 
 ## 1. Executive Summary
 

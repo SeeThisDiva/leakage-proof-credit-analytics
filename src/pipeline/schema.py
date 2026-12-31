@@ -93,9 +93,9 @@ ORIGINATION_FEATURES: Final[tuple[str, ...]] = (
 )
 
 # Strictly quarantined columns observed after origination (never allowed in feature matrix X).
-# Includes the 13 core columns in AGENTS.md plus additional post-origination LendingClub fields.
+# Includes the 13 core LendingClub post-origination fields plus 28 additional lifecycle columns.
 POST_ORIGINATION_COLUMNS: Final[tuple[str, ...]] = (
-    # Core AGENTS.md quarantine list
+    # Core post-origination quarantine list
     "last_pymnt_d",
     "last_pymnt_amnt",
     "total_pymnt",
