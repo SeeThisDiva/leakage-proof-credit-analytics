@@ -64,7 +64,7 @@ def test_no_forbidden_substrings_in_origination_features() -> None:
             assert bad not in lower, f"Suspicious substring '{bad}' found in '{col}'"
 
 
-def test_agents_md_core_leakage_columns_are_quarantined() -> None:
+def test_core_leakage_columns_are_quarantined() -> None:
     core_leakage = {
         "last_pymnt_d",
         "last_pymnt_amnt",
@@ -202,4 +202,4 @@ def test_phase1_metrics_and_memory_budget(cfg: dict) -> None:
     assert metrics["peak_rss_mb"] < 4096
     assert metrics["sampled_row_count"] == int(cfg["data"]["max_rows"])
     assert "cost_matrix_usd" in cfg
-    assert "cost_matrix_inr" not in cfg
+    assert cfg["cost_matrix_usd"]["currency"] == "USD"

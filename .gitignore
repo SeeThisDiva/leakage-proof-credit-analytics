@@ -7,5 +7,22 @@ data/
 *.csv.gz
 *.parquet
 .env
+.env.local
+*.log
 reports/runs/*.pkl
 .DS_Store
+Thumbs.db
+
+# AI / editor / scratch metadata
+.gemini/
+.agents/
+.agent/
+.cursor/
+.cursorrules
+.claude/
+.windsurf/
+.vscode/
+GEMINI.md
+AGENTS.md
+CLAUDE.md
+scratch/

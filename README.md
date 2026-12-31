@@ -1,23 +1,12 @@
-<div align="center">
-
 # Leakage-Proof Credit Analytics
 
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/pytest-43%20passed-2a9d8f?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-slate?style=for-the-badge)](LICENSE)
-[![Streamlit App](https://img.shields.io/badge/UI-Streamlit%20Simulator-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](app/simulator.py)
+Leakage-proof credit default and survival ML pipeline: purged rolling-origin splits, probability calibration, conformal prediction, drift monitoring, and a USD risk simulator.
 
-<p><b>Leakage-proof credit default &amp; survival ML pipeline: purged rolling-origin splits, probability calibration, conformal prediction, drift monitoring, and a USD risk simulator.</b></p>
-
-<p>
-  <a href="#what-this-project-does">What It Does</a> &bull;
-  <a href="#interactive-simulator-preview">Simulator Preview</a> &bull;
-  <a href="#quick-start-5-steps">Quick Start</a> &bull;
-  <a href="#benchmark-results">Benchmarks</a> &bull;
-  <a href="#where-this-breaks-known-limitations">Limitations</a>
-</p>
-
-</div>
+- [What it does](#what-this-project-does)
+- [Simulator preview](#interactive-simulator-preview)
+- [Quick start](#quick-start)
+- [Benchmark results](#benchmark-results)
+- [Known limitations](#where-this-breaks-known-limitations)
 
 ---
 
@@ -50,11 +39,9 @@ flowchart LR
     H --> I
 ```
 
-## Quick Start (5 Steps)
+## Quick Start
 
-New to GitHub? You do not need Git installed to try this project—just click the green **`<> Code`** button at the top of this page and choose **`Download ZIP`**, extract it, and open a terminal inside the folder.
-
-1. **Download the code** (via ZIP above, or with Git):
+1. **Clone the repository** (or download a ZIP from GitHub):
    ```bash
    git clone https://github.com/SeeThisDiva/leakage-proof-credit-analytics.git
    cd leakage-proof-credit-analytics
